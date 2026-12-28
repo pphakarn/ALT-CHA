@@ -1,0 +1,21 @@
+{
+  "name": "alt-cha-mascot-video",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Paper-cutout puppet motion graphics video generator for Alt Cha mascot",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "render": "remotion render src/index.ts MascotPromo out/mascot-promo.mp4",
+    "render:still": "remotion still src/index.ts MascotPromo out/preview.png --frame=90"
+  },
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "remotion": "^4.0.242"
+  },
+  "devDependencies": {
+    "@remotion/cli": "^4.0.242",
+    "@types/react": "^19.0.0",
+    "typescript": "^5.7.2"
+  }
+}
