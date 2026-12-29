@@ -15,6 +15,7 @@ import {
   Plus,
   RefreshCw,
   Save,
+  Sparkles,
   Trash2,
   X,
 } from "lucide-react";
@@ -83,7 +84,7 @@ export function RecipesClient({
   const gUnitId =
     units.find((u) => u.code === "g")?.id ?? units[0]?.id ?? "";
 
-  const [tab, setTab] = useState<"menu" | "base">("menu");
+  const [tab, setTab] = useState<"menu" | "topping" | "base">("menu");
   const [editingMenuId, setEditingMenuId] = useState<string | null>(null);
   const [nextVersionLabel, setNextVersionLabel] = useState<number>(1);
   const [menuName, setMenuName] = useState("");
@@ -129,8 +130,12 @@ export function RecipesClient({
     () => menus.filter((m) => m.is_base_recipe),
     [menus]
   );
-  const sellableMenus = useMemo(
-    () => menus.filter((m) => !m.is_base_recipe),
+  const drinkMenus = useMemo(
+    () => menus.filter((m) => !m.is_base_recipe && m.category !== "topping"),
+    [menus]
+  );
+  const toppingMenus = useMemo(
+    () => menus.filter((m) => !m.is_base_recipe && m.category === "topping"),
     [menus]
   );
   const baseMenusMap = useMemo(
@@ -182,11 +187,15 @@ export function RecipesClient({
     setEditingMenuId(null);
     setNextVersionLabel(1);
     setMenuName("");
-    setBottleSizeMl(String(defaultBottleMl));
+    setBottleSizeMl(nextTab === "topping" ? "30" : String(defaultBottleMl));
     setYieldQuantity("1900");
     setYieldUnitId(mlUnitId);
-    setDirectLaborCost(nextTab === "base" ? "0" : String(defaultDirectLabor));
-    setOverheadCost(nextTab === "base" ? "0" : String(defaultOverhead));
+    setDirectLaborCost(
+      nextTab === "base" || nextTab === "topping" ? "0" : String(defaultDirectLabor)
+    );
+    setOverheadCost(
+      nextTab === "base" || nextTab === "topping" ? "0" : String(defaultOverhead)
+    );
     setNote("");
     setLineRows([
       {
@@ -203,14 +212,18 @@ export function RecipesClient({
     setError(null);
   }
 
-  function switchTab(nextTab: "menu" | "base") {
+  function switchTab(nextTab: "menu" | "topping" | "base") {
     setTab(nextTab);
     setSuccessMsg(null);
     resetForm(nextTab);
   }
 
   function startNewVersion(menu: Menu) {
-    const nextTab = menu.is_base_recipe ? "base" : "menu";
+    const nextTab: "menu" | "topping" | "base" = menu.is_base_recipe
+      ? "base"
+      : menu.category === "topping"
+        ? "topping"
+        : "menu";
     setTab(nextTab);
     const menuRecipes = recipesByMenu.get(menu.id) ?? [];
     const activeRecipe =
@@ -271,7 +284,11 @@ export function RecipesClient({
   }
 
   function startDuplicateMenu(menu: Menu) {
-    const nextTab = menu.is_base_recipe ? "base" : "menu";
+    const nextTab: "menu" | "topping" | "base" = menu.is_base_recipe
+      ? "base"
+      : menu.category === "topping"
+        ? "topping"
+        : "menu";
     setTab(nextTab);
     const menuRecipes = recipesByMenu.get(menu.id) ?? [];
     const activeRecipe =
@@ -345,6 +362,7 @@ export function RecipesClient({
     setSuccessMsg(null);
 
     const isBase = tab === "base";
+    const isTopping = tab === "topping";
 
     const validItems = lineRows
       .filter((r) => r.source_id && Number(r.quantity) > 0 && r.unit_id)
@@ -372,7 +390,7 @@ export function RecipesClient({
 
     try {
       const supabase = createClient();
-      const { error: rpcErr } = await supabase.rpc(
+      const { data: savedRecipeId, error: rpcErr } = await supabase.rpc(
         "save_recipe_version_atomic",
         {
           p_shop_id: shopId,
@@ -380,7 +398,9 @@ export function RecipesClient({
           p_menu_name: menuName.trim(),
           p_bottle_size_ml: isBase
             ? Math.max(1, Math.round(Number(yieldQuantity) || 1900))
-            : Math.max(1, Math.round(Number(bottleSizeMl) || 380)),
+            : isTopping
+              ? Math.max(1, Math.round(Number(bottleSizeMl) || 30))
+              : Math.max(1, Math.round(Number(bottleSizeMl) || 380)),
           p_direct_labor_cost: isBase
             ? 0
             : Math.max(0, Number(directLaborCost) || 0),
@@ -401,12 +421,42 @@ export function RecipesClient({
         return;
       }
 
+      // Persist menu category ('drink' vs 'topping') for sellable menus
+      if (!isBase) {
+        let targetMenuId = editingMenuId;
+        if (!targetMenuId && savedRecipeId) {
+          const { data: recRow } = await supabase
+            .from("recipes")
+            .select("menu_id")
+            .eq("id", savedRecipeId)
+            .single();
+          targetMenuId = recRow?.menu_id ?? null;
+        }
+        if (targetMenuId) {
+          const { error: catErr } = await supabase
+            .from("menus")
+            .update({ category: isTopping ? "topping" : "drink" })
+            .eq("id", targetMenuId)
+            .eq("shop_id", shopId);
+          if (catErr) {
+            setError(
+              `บันทึกสูตรแล้ว แต่อัปเดตหมวดท็อปปิ้งไม่สำเร็จ (กรุณารัน migration 009_menu_category.sql ใน Supabase): ${catErr.message}`
+            );
+            return;
+          }
+        }
+      }
+
       setSuccessMsg(
         isBase
           ? `บันทึกสูตรเบส "${menuName.trim()}" เรียบร้อยแล้ว — สามารถนำไปเลือกใส่ในเมนูขายจริงเป็น ml ได้ทันที`
-          : editingMenuId
-            ? `บันทึกสูตร "${menuName.trim()}" Version ${nextVersionLabel} และเก็บ Cost Snapshot เรียบร้อยแล้ว`
-            : `สร้างเมนู "${menuName.trim()}" Version 1 และคำนวณต้นทุน FIFO (Auto-Yield) เรียบร้อยแล้ว`
+          : isTopping
+            ? editingMenuId
+              ? `บันทึกสูตรท็อปปิ้ง "${menuName.trim()}" Version ${nextVersionLabel} เรียบร้อยแล้ว`
+              : `สร้างท็อปปิ้ง "${menuName.trim()}" Version 1 และคำนวณต้นทุนต่อเสิร์ฟเรียบร้อยแล้ว`
+            : editingMenuId
+              ? `บันทึกสูตร "${menuName.trim()}" Version ${nextVersionLabel} และเก็บ Cost Snapshot เรียบร้อยแล้ว`
+              : `สร้างเมนู "${menuName.trim()}" Version 1 และคำนวณต้นทุน FIFO (Auto-Yield) เรียบร้อยแล้ว`
       );
       resetForm(tab);
       router.refresh();
@@ -439,7 +489,8 @@ export function RecipesClient({
     }
   }
 
-  const displayedMenus = tab === "base" ? baseMenus : sellableMenus;
+  const displayedMenus =
+    tab === "base" ? baseMenus : tab === "topping" ? toppingMenus : drinkMenus;
 
   return (
     <div className="space-y-6">
@@ -457,7 +508,7 @@ export function RecipesClient({
           </p>
         </div>
 
-        <div className="inline-flex rounded-lg bg-stone-200/70 p-1 text-sm font-medium">
+        <div className="inline-flex flex-wrap rounded-lg bg-stone-200/70 p-1 text-sm font-medium">
           <button
             type="button"
             onClick={() => switchTab("menu")}
@@ -468,7 +519,19 @@ export function RecipesClient({
             }`}
           >
             <CupSoda className="h-4 w-4" />
-            เมนูขายจริง ({sellableMenus.length})
+            เมนูเครื่องดื่ม ({drinkMenus.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => switchTab("topping")}
+            className={`inline-flex items-center gap-1.5 rounded-md px-3.5 py-1.5 transition ${
+              tab === "topping"
+                ? "bg-white text-stone-900 shadow-xs"
+                : "text-stone-600 hover:text-stone-900"
+            }`}
+          >
+            <Sparkles className="h-4 w-4" />
+            ท็อปปิ้ง ({toppingMenus.length})
           </button>
           <button
             type="button"
@@ -508,6 +571,8 @@ export function RecipesClient({
           <div className="flex items-center gap-2">
             {tab === "base" ? (
               <Beaker className="h-5 w-5 text-emerald-600" />
+            ) : tab === "topping" ? (
+              <Sparkles className="h-5 w-5 text-amber-500" />
             ) : (
               <CupSoda className="h-5 w-5 text-emerald-600" />
             )}
@@ -516,7 +581,9 @@ export function RecipesClient({
                 ? `ออกสูตรใหม่ (Version ${nextVersionLabel})`
                 : tab === "base"
                   ? "สร้างสูตรเบสน้ำชา (เช่น ต้ม 1 หม้อได้ 1,900 ml)"
-                  : "สร้างเมนูขายจริงใหม่ (Version 1)"}
+                  : tab === "topping"
+                    ? "สร้างรายการท็อปปิ้งใหม่ (เช่น ไข่มุก, บุก, เจลลี่)"
+                    : "สร้างเมนูเครื่องดื่มใหม่ (Version 1)"}
             </h2>
           </div>
           {editingMenuId && (
@@ -534,7 +601,11 @@ export function RecipesClient({
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="sm:col-span-2">
             <label className="mb-1 block text-xs font-medium text-stone-700">
-              {tab === "base" ? "ชื่อสูตรเบสน้ำชา" : "ชื่อเมนูขาย"}
+              {tab === "base"
+                ? "ชื่อสูตรเบสน้ำชา"
+                : tab === "topping"
+                  ? "ชื่อท็อปปิ้ง"
+                  : "ชื่อเมนูขาย"}
             </label>
             <input
               type="text"
@@ -542,7 +613,9 @@ export function RecipesClient({
               placeholder={
                 tab === "base"
                   ? "เช่น น้ำชาเบส 1 หม้อ, น้ำชามะลิเบส"
-                  : "เช่น ชาส้มสด, ชาแตงโม, ชาเสาวรส"
+                  : tab === "topping"
+                    ? "เช่น บุกบราวน์ชูการ์, เจลลี่น้ำผึ้ง, ไข่มุก, ครีมชีส"
+                    : "เช่น ชาส้มสด, ชาแตงโม, ชาเสาวรส"
               }
               value={menuName}
               onChange={(e) => setMenuName(e.target.value)}
@@ -588,12 +661,12 @@ export function RecipesClient({
             <>
               <div>
                 <label className="mb-1 block text-xs font-medium text-stone-700">
-                  ขนาดขวด (ml)
+                  {tab === "topping" ? "ปริมาณต่อเสิร์ฟ (g / ml)" : "ขนาดขวด (ml)"}
                 </label>
                 <input
                   type="number"
                   required
-                  min={50}
+                  min={tab === "topping" ? 1 : 50}
                   value={bottleSizeMl}
                   onChange={(e) => setBottleSizeMl(e.target.value)}
                   className="w-full rounded-lg border border-stone-300 px-3 py-2 text-sm outline-none focus:border-emerald-600"
@@ -621,7 +694,9 @@ export function RecipesClient({
             <label className="text-xs font-semibold text-stone-700">
               {tab === "base"
                 ? "ส่วนผสมในการต้ม 1 หม้อ (เช่น ใบชา 20 g, น้ำดื่ม 1600 ml, น้ำแข็ง 400 g)"
-                : "1. วัตถุดิบ & สูตรเบสน้ำชาที่ใช้ต่อ 1 ขวด (ใส่ปริมาณเนื้อผลไม้จริงได้เลย ระบบคิด Auto-Yield ให้)"}
+                : tab === "topping"
+                  ? "1. วัตถุดิบที่ใช้ต่อ 1 เสิร์ฟท็อปปิ้ง (เช่น บุก 30 g, น้ำเชื่อม 10 ml)"
+                  : "1. วัตถุดิบ & สูตรเบสน้ำชาที่ใช้ต่อ 1 ขวด (ใส่ปริมาณเนื้อผลไม้จริงได้เลย ระบบคิด Auto-Yield ให้)"}
             </label>
             <button
               type="button"
@@ -695,7 +770,7 @@ export function RecipesClient({
                     className="col-span-6 rounded-md border border-stone-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-emerald-600"
                   >
                     <option value="">-- เลือกวัตถุดิบ / สูตรเบส --</option>
-                    {tab === "menu" && baseMenus.length > 0 && (
+                    {(tab === "menu" || tab === "topping") && baseMenus.length > 0 && (
                       <optgroup label="สูตรเบสน้ำชา (ใส่เป็น ml ได้เลย)">
                         {baseMenus.map((bm) => (
                           <option key={bm.id} value={`sub_menu:${bm.id}`}>
@@ -947,14 +1022,18 @@ export function RecipesClient({
         <h2 className="text-base font-semibold text-stone-900">
           {tab === "base"
             ? `รายการสูตรเบสน้ำชาทั้งหมด (${displayedMenus.length})`
-            : `รายการเมนูขายจริงและต้นทุนต่อขวดล่าสุด (${displayedMenus.length})`}
+            : tab === "topping"
+              ? `รายการท็อปปิ้งและต้นทุนต่อเสิร์ฟ (${displayedMenus.length})`
+              : `รายการเมนูเครื่องดื่มและต้นทุนต่อขวดล่าสุด (${displayedMenus.length})`}
         </h2>
 
         {displayedMenus.length === 0 ? (
           <div className="rounded-xl border border-dashed border-stone-300 bg-white py-10 text-center text-sm text-stone-500">
             {tab === "base"
               ? "ยังไม่มีสูตรเบสน้ำชา ลองสร้างสูตรต้มน้ำชา 1 หม้อ (เช่น ใบชา 20 g = 1,900 ml) ด้านบนได้เลย"
-              : `ยังไม่มีเมนูที่สร้างไว้ ลองสร้างเมนูแรกขนาด ${defaultBottleMl} ml ด้านบนได้เลย`}
+              : tab === "topping"
+                ? "ยังไม่มีรายการท็อปปิ้ง ลองสร้างท็อปปิ้งแรก (เช่น บุกบราวน์ชูการ์, ไข่มุก, เจลลี่) ด้านบนได้เลย"
+                : `ยังไม่มีเมนูที่สร้างไว้ ลองสร้างเมนูแรกขนาด ${defaultBottleMl} ml ด้านบนได้เลย`}
           </div>
         ) : (
           displayedMenus.map((menu) => {
@@ -991,7 +1070,9 @@ export function RecipesClient({
                       <span className="rounded-full bg-stone-100 px-2 py-0.5 text-xs font-medium text-stone-600">
                         {menu.is_base_recipe
                           ? `ได้ ${formatNumber(Number(menu.yield_quantity), 0)} ${yieldUnitCode}`
-                          : `${menu.bottle_size_ml} ml`}
+                          : menu.category === "topping"
+                            ? `ท็อปปิ้ง • ${menu.bottle_size_ml} g/ml`
+                            : `${menu.bottle_size_ml} ml`}
                       </span>
                       {activeRecipe && (
                         <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800">

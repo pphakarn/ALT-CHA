@@ -260,11 +260,13 @@ export interface WasteRecord {
 }
 
 export type RecipeStatus = "draft" | "active" | "archived";
+export type MenuCategory = "drink" | "topping";
 
 export interface Menu {
   id: string;
   shop_id: string;
   name: string;
+  category?: MenuCategory;
   bottle_size_ml: number;
   storefront_price: number | null;
   delivery_price: number | null;

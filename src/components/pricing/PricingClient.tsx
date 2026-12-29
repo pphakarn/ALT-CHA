@@ -37,6 +37,22 @@ export function PricingClient({
 }: PricingClientProps) {
   const router = useRouter();
   const [menus, setMenus] = useState<Menu[]>(initialMenus);
+  const [catFilter, setCatFilter] = useState<"all" | "drink" | "topping">("all");
+
+  const filteredMenus = useMemo(() => {
+    if (catFilter === "topping") return menus.filter((m) => m.category === "topping");
+    if (catFilter === "drink") return menus.filter((m) => m.category !== "topping");
+    return menus;
+  }, [menus, catFilter]);
+
+  const drinkCount = useMemo(
+    () => menus.filter((m) => m.category !== "topping").length,
+    [menus]
+  );
+  const toppingCount = useMemo(
+    () => menus.filter((m) => m.category === "topping").length,
+    [menus]
+  );
 
   const latestSnapshotByMenu = useMemo(() => {
     const map = new Map<string, CostSnapshot>();
@@ -383,9 +399,33 @@ export function PricingClient({
               </div>
             </div>
 
+            {/* Category Filter Tabs */}
+            <div className="flex flex-wrap gap-1.5 text-xs">
+              {(
+                [
+                  { id: "all", label: `ทั้งหมด (${menus.length})` },
+                  { id: "drink", label: `เครื่องดื่ม (${drinkCount})` },
+                  { id: "topping", label: `ท็อปปิ้ง (${toppingCount})` },
+                ] as const
+              ).map((tabItem) => (
+                <button
+                  key={tabItem.id}
+                  type="button"
+                  onClick={() => setCatFilter(tabItem.id)}
+                  className={`rounded-full px-3 py-1 font-semibold transition ${
+                    catFilter === tabItem.id
+                      ? "bg-[#0055FF] text-white"
+                      : "bg-stone-100 text-stone-600 hover:bg-stone-200"
+                  }`}
+                >
+                  {tabItem.label}
+                </button>
+              ))}
+            </div>
+
             {/* Multi-Select Menu Chips */}
             <div className="grid max-h-48 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
-              {menus.map((m) => {
+              {filteredMenus.map((m) => {
                 const snap = latestSnapshotByMenu.get(m.id);
                 const checked = selectedMenuIds.includes(m.id);
                 return (
@@ -410,6 +450,11 @@ export function PricingClient({
                         {checked && <Check className="h-3 w-3" />}
                       </span>
                       <span className="truncate font-medium">{m.name}</span>
+                      {m.category === "topping" && (
+                        <span className="shrink-0 rounded bg-[#FED74F]/70 px-1.5 py-0.2 text-[10px] font-bold text-[#003EC2]">
+                          ท็อปปิ้ง
+                        </span>
+                      )}
                     </span>
                     <span className="ml-2 shrink-0 font-semibold text-stone-600">
                       {formatBaht(Number(snap?.total_unit_cost ?? 0))}
@@ -978,7 +1023,7 @@ export function PricingClient({
                 </tr>
               </thead>
               <tbody className="divide-y divide-stone-100">
-                {menus.map((m) => {
+                {filteredMenus.map((m) => {
                   const snap = latestSnapshotByMenu.get(m.id);
                   const cost = Number(snap?.total_unit_cost ?? 0);
                   const ingPkg =
@@ -1003,9 +1048,18 @@ export function PricingClient({
                   return (
                     <tr key={m.id}>
                       <td className="py-3 pr-4">
-                        <p className="font-medium text-stone-900">{m.name}</p>
+                        <div className="flex items-center gap-1.5">
+                          <p className="font-medium text-stone-900">{m.name}</p>
+                          {m.category === "topping" && (
+                            <span className="rounded bg-[#FED74F]/70 px-1.5 py-0.5 text-[10px] font-bold text-[#003EC2]">
+                              ท็อปปิ้ง
+                            </span>
+                          )}
+                        </div>
                         <p className="text-xs text-stone-500">
-                          {m.bottle_size_ml} ml
+                          {m.category === "topping"
+                            ? `ต่อเสิร์ฟ (${m.bottle_size_ml} g/ml)`
+                            : `${m.bottle_size_ml} ml`}
                         </p>
                       </td>
                       <td className="py-3 pr-4 text-right font-medium text-stone-800">

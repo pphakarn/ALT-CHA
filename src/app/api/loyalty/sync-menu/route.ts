@@ -42,7 +42,7 @@ export async function POST() {
 
   const { data: menus, error } = await supabase
     .from("menus")
-    .select("id, name, storefront_price, delivery_price")
+    .select("id, name, category, storefront_price, delivery_price")
     .eq("shop_id", shop.id)
     .eq("is_active", true)
     .eq("is_base_recipe", false)
@@ -58,7 +58,7 @@ export async function POST() {
   const items = (menus ?? []).map((m, idx) => ({
     external_id: m.id,
     name: m.name,
-    category: inferCategory(m.name),
+    category: m.category === "topping" ? "ท็อปปิ้ง" : inferCategory(m.name),
     price_thb: Math.round(Number(m.storefront_price ?? m.delivery_price ?? 0)),
     sort_order: idx + 1,
   }));

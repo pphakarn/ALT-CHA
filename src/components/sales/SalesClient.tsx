@@ -238,6 +238,14 @@ export function SalesClient({
     () => new Map(menus.map((m) => [m.id, m])),
     [menus]
   );
+  const drinkMenus = useMemo(
+    () => menus.filter((m) => m.category !== "topping"),
+    [menus]
+  );
+  const toppingMenus = useMemo(
+    () => menus.filter((m) => m.category === "topping"),
+    [menus]
+  );
 
   const itemsBySaleId = useMemo(() => {
     const map = new Map<string, SaleItem[]>();
@@ -1496,12 +1504,25 @@ export function SalesClient({
                       }}
                       className="col-span-6 rounded-md border border-stone-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-emerald-600"
                     >
-                      <option value="">-- เลือกเมนู --</option>
-                      {menus.map((m) => (
-                        <option key={m.id} value={m.id}>
-                          {m.name} ({m.bottle_size_ml} ml)
-                        </option>
-                      ))}
+                      <option value="">-- เลือกเมนู / ท็อปปิ้ง --</option>
+                      {drinkMenus.length > 0 && (
+                        <optgroup label="เครื่องดื่ม">
+                          {drinkMenus.map((m) => (
+                            <option key={m.id} value={m.id}>
+                              {m.name} ({m.bottle_size_ml} ml)
+                            </option>
+                          ))}
+                        </optgroup>
+                      )}
+                      {toppingMenus.length > 0 && (
+                        <optgroup label="ท็อปปิ้ง">
+                          {toppingMenus.map((m) => (
+                            <option key={m.id} value={m.id}>
+                              [ท็อปปิ้ง] {m.name}
+                            </option>
+                          ))}
+                        </optgroup>
+                      )}
                     </select>
 
                     <input
@@ -1558,6 +1579,72 @@ export function SalesClient({
                   </div>
                 ))}
               </div>
+
+              {/* Quick Add Topping Bar */}
+              {toppingMenus.length > 0 && (
+                <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] font-semibold text-stone-500">
+                    เพิ่มท็อปปิ้งด่วน:
+                  </span>
+                  {toppingMenus.map((tp) => {
+                    const price =
+                      channel === "storefront"
+                        ? tp.storefront_price ?? tp.delivery_price ?? 0
+                        : tp.delivery_price ?? tp.storefront_price ?? 0;
+                    return (
+                      <button
+                        key={tp.id}
+                        type="button"
+                        onClick={() =>
+                          setSaleRows((prev) => {
+                            const existingIdx = prev.findIndex(
+                              (r) => r.menu_id === tp.id
+                            );
+                            if (existingIdx >= 0) {
+                              return prev.map((r, i) =>
+                                i === existingIdx
+                                  ? {
+                                      ...r,
+                                      quantity: String(
+                                        (Number(r.quantity) || 0) + 1
+                                      ),
+                                    }
+                                  : r
+                              );
+                            }
+                            const emptyIdx = prev.findIndex((r) => !r.menu_id);
+                            if (emptyIdx >= 0) {
+                              return prev.map((r, i) =>
+                                i === emptyIdx
+                                  ? {
+                                      ...r,
+                                      menu_id: tp.id,
+                                      quantity: "1",
+                                      unit_price: price ? String(price) : "",
+                                    }
+                                  : r
+                              );
+                            }
+                            return [
+                              ...prev,
+                              {
+                                key: `sale-tp-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+                                menu_id: tp.id,
+                                quantity: "1",
+                                unit_price: price ? String(price) : "",
+                              },
+                            ];
+                          })
+                        }
+                        className="rounded-full border border-[#E5DCBC] bg-[#FFFBF0] px-2.5 py-1 text-[11px] font-semibold text-[#003EC2] transition hover:bg-[#FED74F]/50"
+                      >
+                        + {tp.name}
+                        {price > 0 ? ` (+฿${price})` : ""}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             {/* Loyalty Coupon Apply Bar */}
@@ -1914,12 +2001,25 @@ export function SalesClient({
                           }}
                           className="col-span-6 rounded-md border border-stone-300 bg-white px-2.5 py-1.5 text-xs outline-none focus:border-emerald-600"
                         >
-                          <option value="">-- เลือกเมนู --</option>
-                          {menus.map((m) => (
-                            <option key={m.id} value={m.id}>
-                              {m.name} ({m.bottle_size_ml} ml)
-                            </option>
-                          ))}
+                          <option value="">-- เลือกเมนู / ท็อปปิ้ง --</option>
+                          {drinkMenus.length > 0 && (
+                            <optgroup label="เครื่องดื่ม">
+                              {drinkMenus.map((m) => (
+                                <option key={m.id} value={m.id}>
+                                  {m.name} ({m.bottle_size_ml} ml)
+                                </option>
+                              ))}
+                            </optgroup>
+                          )}
+                          {toppingMenus.length > 0 && (
+                            <optgroup label="ท็อปปิ้ง">
+                              {toppingMenus.map((m) => (
+                                <option key={m.id} value={m.id}>
+                                  [ท็อปปิ้ง] {m.name}
+                                </option>
+                              ))}
+                            </optgroup>
+                          )}
                         </select>
 
                         <input
