@@ -3,6 +3,8 @@ import { createClient } from "@/lib/supabase/server";
 
 interface IssuePayload {
   amount_thb: number;
+  discount_thb?: number;
+  coupon_code?: string;
   mode?: "screen" | "receipt";
   note?: string;
   external_ref?: string;
@@ -48,8 +50,11 @@ export async function POST(request: Request) {
     );
   }
 
-  const amountThb = Math.floor(Number(body.amount_thb || 0));
-  if (!Number.isFinite(amountThb) || amountThb < 10) {
+  const amountThb = Math.max(0, Math.floor(Number(body.amount_thb || 0)));
+  const discountThb = Math.max(0, Math.floor(Number(body.discount_thb || 0)));
+  const couponCode = (body.coupon_code || "").trim().toUpperCase() || undefined;
+
+  if (!couponCode && discountThb === 0 && (!Number.isFinite(amountThb) || amountThb < 10)) {
     return NextResponse.json(
       { ok: false, error: "ยอดซื้อขั้นต่ำต้องตั้งแต่ 10 บาทขึ้นไป" },
       { status: 400 }
@@ -66,6 +71,8 @@ export async function POST(request: Request) {
         },
         body: JSON.stringify({
           amount_thb: amountThb,
+          discount_thb: discountThb,
+          coupon_code: couponCode,
           mode: body.mode || "screen",
           note: body.note,
           external_ref: body.external_ref,

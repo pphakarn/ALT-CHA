@@ -150,6 +150,7 @@ export async function renderReceiptPngBlob(
   }
   estHeight += 32;
   if (totalQty > 0) estHeight += 34;
+  if (Number(token.discount_thb) > 0) estHeight += 68;
   estHeight += 48;
   estHeight += 40 + qrSize + 165;
   estHeight += 36 + footerLines.length * 30 + 52;
@@ -280,6 +281,27 @@ export async function renderReceiptPngBlob(
     ctx.textAlign = "right";
     ctx.font = `700 21px ${fontFamily}`;
     ctx.fillText(`${fmtNum(totalQty)} รายการ`, width - padX, y);
+    y += 34;
+  }
+
+  if (Number(token.discount_thb) > 0) {
+    const disc = Number(token.discount_thb);
+    ctx.font = `500 20px ${fontFamily}`;
+    ctx.textAlign = "left";
+    ctx.fillText("ยอดก่อนส่วนลด", padX, y);
+    ctx.textAlign = "right";
+    ctx.fillText(`฿${fmtNum(token.amount_thb + disc)}`, width - padX, y);
+    y += 30;
+
+    ctx.font = `700 20px ${fontFamily}`;
+    ctx.textAlign = "left";
+    ctx.fillText(
+      `ส่วนลด${token.coupon_code ? ` (${token.coupon_code})` : ""}`,
+      padX,
+      y
+    );
+    ctx.textAlign = "right";
+    ctx.fillText(`-฿${fmtNum(disc)}`, width - padX, y);
     y += 34;
   }
 

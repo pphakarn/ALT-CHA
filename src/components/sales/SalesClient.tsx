@@ -182,6 +182,14 @@ export function SalesClient({
   const [autoIssueQr, setAutoIssueQr] = useState(true);
   const [issuingQrSaleId, setIssuingQrSaleId] = useState<string | null>(null);
   const [syncingMenu, setSyncingMenu] = useState(false);
+  const [couponCodeInput, setCouponCodeInput] = useState("");
+  const [checkingCoupon, setCheckingCoupon] = useState(false);
+  const [appliedCoupon, setAppliedCoupon] = useState<{
+    code: string;
+    reward_title: string;
+    customer_name: string | null;
+    discount_thb: number;
+  } | null>(null);
   const [loyaltyModal, setLoyaltyModal] = useState<{
     token: IssuedLoyaltyToken;
     settings: LoyaltyReceiptSettings;
@@ -497,8 +505,48 @@ export function SalesClient({
     }
   }
 
+  async function handleLookupCoupon() {
+    const clean = couponCodeInput.trim().toUpperCase();
+    if (!clean) return;
+    setCheckingCoupon(true);
+    setSaleErr(null);
+    try {
+      const res = await fetch("/api/loyalty/lookup-coupon", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: clean }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        throw new Error(data.error || "ตรวจสอบคูปองไม่สำเร็จ");
+      }
+      const rdm = data.redemption as {
+        code: string;
+        reward_title: string;
+        customer_name: string | null;
+        discount_thb: number;
+      };
+      setAppliedCoupon(rdm);
+      if (rdm.discount_thb > 0) {
+        setBillDiscount(String(rdm.discount_thb));
+      }
+      if (!saleNote.trim()) {
+        setSaleNote(`คูปอง ${rdm.code} (${rdm.reward_title})`);
+      }
+      setSaleMsg(
+        `พบคูปอง "${rdm.reward_title}" ลด ฿${rdm.discount_thb} (จะตัดสิทธิ์ให้อัตโนมัติตอนกดยืนยันการขาย)`
+      );
+    } catch (err) {
+      setSaleErr(err instanceof Error ? err.message : "ตรวจสอบคูปองไม่สำเร็จ");
+    } finally {
+      setCheckingCoupon(false);
+    }
+  }
+
   async function issueLoyaltyQr(params: {
     amountThb: number;
+    discountThb?: number;
+    couponCode?: string;
     items?: Array<{ name: string; qty: number; price: number }>;
     note?: string;
     externalRef?: string;
@@ -508,6 +556,8 @@ export function SalesClient({
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         amount_thb: Math.floor(params.amountThb),
+        discount_thb: Math.floor(params.discountThb || 0),
+        coupon_code: params.couponCode,
         mode: "screen",
         note: params.note,
         external_ref: params.externalRef,
@@ -649,6 +699,8 @@ export function SalesClient({
       }
 
       const savedNetAmount = Math.floor(saleNet);
+      const savedDiscount = Math.max(0, Math.floor(Number(billDiscount) || 0));
+      const savedCouponCode = appliedCoupon?.code;
       const savedNote = saleNote.trim() || undefined;
       const receiptItems = validItems.map((it) => ({
         name: menusMap.get(it.menu_id)?.name ?? "เครื่องดื่ม",
@@ -660,21 +712,25 @@ export function SalesClient({
       setBillDiscount("0");
       setAdFee("0");
       setSaleNote("");
+      setAppliedCoupon(null);
+      setCouponCodeInput("");
       setIdempotencyKey(generateKey());
       setSaleRows([{ key: `s-${Date.now()}`, menu_id: "", quantity: "1", unit_price: "" }]);
       router.refresh();
 
-      if (autoIssueQr && savedNetAmount >= 10) {
+      if ((autoIssueQr && savedNetAmount >= 10) || savedCouponCode) {
         try {
           await issueLoyaltyQr({
             amountThb: savedNetAmount,
+            discountThb: savedDiscount,
+            couponCode: savedCouponCode,
             items: receiptItems,
             note: savedNote,
             externalRef: saleId ? String(saleId) : undefined,
           });
         } catch (qrErr) {
           setSaleErr(
-            `บันทึกขายสำเร็จแล้ว แต่ออก QR สะสมแต้มไม่สำเร็จ: ${
+            `บันทึกขายสำเร็จแล้ว แต่ออก QR/ตัดสิทธิ์คูปองไม่สำเร็จ: ${
               qrErr instanceof Error ? qrErr.message : "เกิดข้อผิดพลาด"
             }`
           );
@@ -1501,6 +1557,60 @@ export function SalesClient({
                     </div>
                   </div>
                 ))}
+              </div>
+            </div>
+
+            {/* Loyalty Coupon Apply Bar */}
+            <div className="rounded-xl border border-[#EDE4C5] bg-[#FFFBF0] p-3.5">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div className="text-xs">
+                  <p className="font-semibold text-[#0055FF]">
+                    ใช้คูปองสะสมแต้มลดราคาในบิลนี้ (ถ้ามี)
+                  </p>
+                  {appliedCoupon ? (
+                    <p className="mt-0.5 text-stone-700">
+                      กำลังใช้ <strong>{appliedCoupon.reward_title}</strong> ({appliedCoupon.code}) •{" "}
+                      {appliedCoupon.customer_name || "สมาชิก"}
+                    </p>
+                  ) : (
+                    <p className="text-[11px] text-stone-500">
+                      กรอกรหัสคูปองจากมือถือลูกค้าเพื่อหักส่วนลดท้ายบิลและตัดสิทธิ์อัตโนมัติ
+                    </p>
+                  )}
+                </div>
+
+                {appliedCoupon ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAppliedCoupon(null);
+                      setCouponCodeInput("");
+                      setBillDiscount("0");
+                    }}
+                    className="inline-flex items-center gap-1 self-start rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 sm:self-auto"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                    เอาคูปองออก
+                  </button>
+                ) : (
+                  <div className="flex gap-1.5">
+                    <input
+                      type="text"
+                      value={couponCodeInput}
+                      onChange={(e) => setCouponCodeInput(e.target.value.toUpperCase())}
+                      placeholder="รหัส เช่น ALT-4829AB"
+                      className="w-40 rounded-lg border border-stone-300 bg-white px-2.5 py-1.5 font-mono text-xs uppercase outline-none focus:border-[#0055FF]"
+                    />
+                    <button
+                      type="button"
+                      disabled={checkingCoupon || !couponCodeInput.trim()}
+                      onClick={handleLookupCoupon}
+                      className="rounded-lg bg-[#0055FF] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0044CC] disabled:opacity-40"
+                    >
+                      {checkingCoupon ? "..." : "ใช้คูปอง"}
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
 

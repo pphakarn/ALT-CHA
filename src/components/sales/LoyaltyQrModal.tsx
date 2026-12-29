@@ -11,6 +11,8 @@ export interface IssuedLoyaltyToken {
   receipt_no?: string | null;
   items?: Array<{ name: string; qty: number; price: number }>;
   amount_thb: number;
+  discount_thb?: number;
+  coupon_code?: string | null;
   points: number;
   note?: string | null;
   expires_at: string;
@@ -185,6 +187,22 @@ export function LoyaltyQrModal({
             <span className="font-semibold">{fmtNum(totalQty)} รายการ</span>
           </div>
         )}
+        {Number(token.discount_thb) > 0 && (
+          <>
+            <div className="flex justify-between text-[11px]">
+              <span>ยอดก่อนส่วนลด</span>
+              <span>
+                ฿{fmtNum(token.amount_thb + Number(token.discount_thb))}
+              </span>
+            </div>
+            <div className="flex justify-between text-[11px] font-semibold">
+              <span>
+                ส่วนลด{token.coupon_code ? ` (${token.coupon_code})` : ""}
+              </span>
+              <span>-฿{fmtNum(Number(token.discount_thb))}</span>
+            </div>
+          </>
+        )}
         <div
           className={`flex justify-between font-extrabold ${
             is80 ? "text-base" : "text-sm"
@@ -196,31 +214,37 @@ export function LoyaltyQrModal({
       </div>
 
       {/* Highlighted Loyalty QR Box */}
-      <div className="mt-3 rounded-lg border-2 border-dashed border-black p-2.5 text-center">
-        <p className={`leading-tight font-extrabold ${is80 ? "text-sm" : "text-xs"}`}>
-          ★ สแกนรับ +{fmtNum(token.points)} แต้ม ★
-        </p>
-        <p className="mt-0.5 text-[10px]">สแกนผ่าน LINE (ทุก 10 บาท = 1 แต้ม)</p>
+      {token.points > 0 ? (
+        <div className="mt-3 rounded-lg border-2 border-dashed border-black p-2.5 text-center">
+          <p className={`leading-tight font-extrabold ${is80 ? "text-sm" : "text-xs"}`}>
+            ★ สแกนรับ +{fmtNum(token.points)} แต้ม ★
+          </p>
+          <p className="mt-0.5 text-[10px]">สแกนผ่าน LINE (ทุก 10 บาท = 1 แต้ม)</p>
 
-        <div className="my-2 flex justify-center">
-          {qrUrl && (
-            <img
-              src={qrUrl}
-              alt="Loyalty QR"
-              width={is80 ? 168 : 144}
-              height={is80 ? 168 : 144}
-            />
-          )}
-        </div>
+          <div className="my-2 flex justify-center">
+            {qrUrl && (
+              <img
+                src={qrUrl}
+                alt="Loyalty QR"
+                width={is80 ? 168 : 144}
+                height={is80 ? 168 : 144}
+              />
+            )}
+          </div>
 
-        <div className="inline-block border border-black px-2.5 py-0.5 font-mono text-[11px] font-bold tracking-widest">
-          {token.code}
+          <div className="inline-block border border-black px-2.5 py-0.5 font-mono text-[11px] font-bold tracking-widest">
+            {token.code}
+          </div>
+          <p className="mt-1.5 text-[10px] font-semibold">
+            ใช้ได้ 1 ครั้ง • ภายใน 3 วัน
+          </p>
+          <p className="text-[9px]">หมดอายุ: {formatThaiUtc(token.expires_at)}</p>
         </div>
-        <p className="mt-1.5 text-[10px] font-semibold">
-          ใช้ได้ 1 ครั้ง • ภายใน 3 วัน
-        </p>
-        <p className="text-[9px]">หมดอายุ: {formatThaiUtc(token.expires_at)}</p>
-      </div>
+      ) : (
+        <div className="mt-3 rounded-lg border border-dashed border-black p-2 text-center text-[10px] font-semibold">
+          ใช้สิทธิ์คูปองเรียบร้อยแล้ว
+        </div>
+      )}
 
       {/* Footer */}
       <div className="mt-3 space-y-0.5 border-t border-dashed border-black pt-2 text-center">
