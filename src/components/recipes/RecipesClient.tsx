@@ -852,13 +852,15 @@ export function RecipesClient({
           </div>
         </div>
 
-        {/* Packaging & Labor/Overhead (Sellable Menus Only) */}
-        {tab === "menu" && (
+        {/* Packaging & Labor/Overhead (Sellable Menus & Toppings) */}
+        {tab !== "base" && (
           <>
             <div>
               <div className="mb-2 flex items-center justify-between">
                 <label className="text-xs font-semibold text-stone-700">
-                  2. บรรจุภัณฑ์ที่ใช้ต่อ 1 ขวด (ขวด, ฝา, ซีล, ฉลาก, ถุง)
+                  {tab === "topping"
+                    ? "2. บรรจุภัณฑ์เสริม เช่น ถ้วยแยกท็อปปิ้ง (ไม่บังคับ)"
+                    : "2. บรรจุภัณฑ์ที่ใช้ต่อ 1 ขวด (ขวด, ฝา, ซีล, ฉลาก, ถุง)"}
                 </label>
                 <button
                   type="button"
@@ -947,7 +949,9 @@ export function RecipesClient({
             <div className="grid gap-4 border-t border-stone-100 pt-4 sm:grid-cols-3">
               <div>
                 <label className="mb-1 block text-xs font-medium text-stone-700">
-                  3. ค่าแรงทางตรง (บาท/ขวด)
+                  {tab === "topping"
+                    ? "3. ค่าแรงทางตรง (บาท/เสิร์ฟ)"
+                    : "3. ค่าแรงทางตรง (บาท/ขวด)"}
                 </label>
                 <input
                   type="number"
@@ -960,7 +964,9 @@ export function RecipesClient({
               </div>
               <div>
                 <label className="mb-1 block text-xs font-medium text-stone-700">
-                  4. ค่าใช้จ่ายการผลิต/Overhead (บาท/ขวด)
+                  {tab === "topping"
+                    ? "4. ค่าใช้จ่ายการผลิต/Overhead (บาท/เสิร์ฟ)"
+                    : "4. ค่าใช้จ่ายการผลิต/Overhead (บาท/ขวด)"}
                 </label>
                 <input
                   type="number"
@@ -984,7 +990,9 @@ export function RecipesClient({
                   )}
                   {editingMenuId
                     ? `บันทึก Version ${nextVersionLabel}`
-                    : "บันทึกเมนู & คำนวณต้นทุน"}
+                    : tab === "topping"
+                      ? "บันทึกท็อปปิ้ง & คำนวณต้นทุน"
+                      : "บันทึกเมนู & คำนวณต้นทุน"}
                 </button>
               </div>
             </div>
