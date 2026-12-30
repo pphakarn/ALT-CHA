@@ -601,8 +601,8 @@ export function SalesClient({
 
   async function handleIssueQrForExistingSale(sale: Sale) {
     const amount = Math.floor(Number(sale.net_sales));
-    if (amount < 10) {
-      setSaleErr("ยอดสุทธิบิลนี้ต่ำกว่า 10 บาท ไม่สามารถออก QR แต้มได้");
+    if (amount < 20) {
+      setSaleErr("ยอดสุทธิบิลนี้ต่ำกว่า 20 บาท ไม่สามารถออก QR แต้มได้");
       return;
     }
     setIssuingQrSaleId(sale.id);
@@ -726,7 +726,7 @@ export function SalesClient({
       setSaleRows([{ key: `s-${Date.now()}`, menu_id: "", quantity: "1", unit_price: "" }]);
       router.refresh();
 
-      if ((autoIssueQr && savedNetAmount >= 10) || savedCouponCode) {
+      if ((autoIssueQr && savedNetAmount >= 20) || savedCouponCode) {
         try {
           await issueLoyaltyQr({
             amountThb: savedNetAmount,
@@ -1772,8 +1772,8 @@ export function SalesClient({
                   />
                   <span>
                     ออก QR สะสมแต้มทันที
-                    {Math.floor(saleNet) >= 10
-                      ? ` (+${Math.floor(saleNet / 10)} แต้ม)`
+                    {Math.floor(saleNet) >= 20
+                      ? ` (+${Math.floor(saleNet / 20)} แต้ม)`
                       : ""}
                   </span>
                 </label>
@@ -2283,7 +2283,7 @@ export function SalesClient({
                               </span>
                             ) : (
                               <div className="inline-flex items-center gap-1.5">
-                                {Math.floor(Number(s.net_sales)) >= 10 && (
+                                {Math.floor(Number(s.net_sales)) >= 20 && (
                                   <button
                                     type="button"
                                     onClick={() => handleIssueQrForExistingSale(s)}

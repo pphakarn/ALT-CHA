@@ -219,7 +219,7 @@ export function LoyaltyQrModal({
           <p className={`leading-tight font-extrabold ${is80 ? "text-sm" : "text-xs"}`}>
             ★ สแกนรับ +{fmtNum(token.points)} แต้ม ★
           </p>
-          <p className="mt-0.5 text-[10px]">สแกนผ่าน LINE (ทุก 10 บาท = 1 แต้ม)</p>
+          <p className="mt-0.5 text-[10px]">สแกนผ่าน LINE (ทุก 20 บาท = 1 แต้ม)</p>
 
           <div className="my-2 flex justify-center">
             {qrUrl && (

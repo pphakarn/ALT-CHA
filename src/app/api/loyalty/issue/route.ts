@@ -54,9 +54,9 @@ export async function POST(request: Request) {
   const discountThb = Math.max(0, Math.floor(Number(body.discount_thb || 0)));
   const couponCode = (body.coupon_code || "").trim().toUpperCase() || undefined;
 
-  if (!couponCode && discountThb === 0 && (!Number.isFinite(amountThb) || amountThb < 10)) {
+  if (!couponCode && discountThb === 0 && (!Number.isFinite(amountThb) || amountThb < 20)) {
     return NextResponse.json(
-      { ok: false, error: "ยอดซื้อขั้นต่ำต้องตั้งแต่ 10 บาทขึ้นไป" },
+      { ok: false, error: "ยอดซื้อขั้นต่ำต้องตั้งแต่ 20 บาทขึ้นไป" },
       { status: 400 }
     );
   }

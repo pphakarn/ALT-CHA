@@ -329,7 +329,7 @@ export async function renderReceiptPngBlob(
 
   ctx.font = `500 18px ${fontFamily}`;
   ctx.fillStyle = "#444444";
-  ctx.fillText("สแกนผ่าน LINE (ทุก 10 บาท = 1 แต้ม)", width / 2, qy);
+  ctx.fillText("สแกนผ่าน LINE (ทุก 20 บาท = 1 แต้ม)", width / 2, qy);
   ctx.fillStyle = "#111111";
   qy += 28;
 
