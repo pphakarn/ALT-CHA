@@ -9,6 +9,7 @@ import {
   History,
   Loader2,
   Pencil,
+  RotateCcw,
   Scissors,
   Search,
   Trash2,
@@ -110,6 +111,9 @@ export function InventoryClient({
   const [editMsg, setEditMsg] = useState<string | null>(null);
   const [showDepleted, setShowDepleted] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [undoingId, setUndoingId] = useState<string | null>(null);
+  const [movementErr, setMovementErr] = useState<string | null>(null);
+  const [movementMsg, setMovementMsg] = useState<string | null>(null);
 
   const ingredientsMap = useMemo(
     () => new Map(ingredients.map((i) => [i.id, i])),
@@ -124,6 +128,15 @@ export function InventoryClient({
     [units]
   );
   const lotsMap = useMemo(() => new Map(lots.map((l) => [l.id, l])), [lots]);
+  const latestAdjustmentByLotId = useMemo(() => {
+    const map = new Map<string, StockMovement>();
+    for (const m of movements) {
+      if (m.movement_type === "adjustment" && m.lot_id && !map.has(m.lot_id)) {
+        map.set(m.lot_id, m);
+      }
+    }
+    return map;
+  }, [movements]);
 
   function getItemName(
     type: "ingredient" | "packaging",
@@ -382,7 +395,13 @@ export function InventoryClient({
     try {
       const supabase = createClient();
       const oldQty = Number(editingLot.remaining_quantity);
+      const oldUnitCost = Number(editingLot.unit_cost);
+      const oldExpiry = editingLot.expiry_date
+        ? editingLot.expiry_date.slice(0, 10)
+        : "";
       const delta = Number((newQty - oldQty).toFixed(4));
+      const costChanged = Math.abs(newUnitCost - oldUnitCost) > 0.000001;
+      const expiryChanged = editExpiry !== oldExpiry;
 
       const { error: updateErr } = await supabase
         .from("inventory_lots")
@@ -399,8 +418,24 @@ export function InventoryClient({
         return;
       }
 
-      if (delta !== 0) {
+      if (delta !== 0 || costChanged || expiryChanged) {
         const u = unitsMap.get(editingLot.unit_id)?.code ?? "";
+        const changeParts: string[] = [];
+        if (delta !== 0) {
+          changeParts.push(
+            `จำนวน ${formatNumber(oldQty, 2)} → ${formatNumber(newQty, 2)} ${u}`
+          );
+        }
+        if (costChanged) {
+          changeParts.push(
+            `ต้นทุน ${formatBaht(oldUnitCost, 4)} → ${formatBaht(newUnitCost, 4)}`
+          );
+        }
+        if (expiryChanged) {
+          changeParts.push(
+            `หมดอายุ ${oldExpiry || "-"} → ${editExpiry || "-"}`
+          );
+        }
         const reasonSuffix = editNote.trim() ? ` — ${editNote.trim()}` : "";
         const { error: moveErr } = await supabase
           .from("stock_movements")
@@ -417,7 +452,12 @@ export function InventoryClient({
             total_cost: Number((Math.abs(delta) * newUnitCost).toFixed(2)),
             reference_type: "manual_adjustment",
             reference_id: editingLot.id,
-            note: `ปรับยอด ${editingLot.lot_code} (${formatNumber(oldQty, 2)} → ${formatNumber(newQty, 2)} ${u})${reasonSuffix}`,
+            note: `ปรับยอด ${editingLot.lot_code} (${changeParts.join(", ")})${reasonSuffix}`,
+            previous_state: {
+              remaining_quantity: oldQty,
+              unit_cost: oldUnitCost,
+              expiry_date: editingLot.expiry_date ?? null,
+            },
           });
 
         if (moveErr) {
@@ -441,6 +481,125 @@ export function InventoryClient({
       router.refresh();
     } finally {
       setSavingEdit(false);
+    }
+  }
+
+  async function handleUndoAdjustment(
+    movement: StockMovement,
+    sourceTab: "overview" | "movements"
+  ) {
+    if (
+      !window.confirm(
+        "ยืนยันยกเลิกการปรับยอดนี้ และคืนค่าจำนวน/ต้นทุน/วันหมดอายุกลับเป็นค่าก่อนหน้า?"
+      )
+    ) {
+      return;
+    }
+    setUndoingId(movement.id);
+    if (sourceTab === "overview") {
+      setEditErr(null);
+      setEditMsg(null);
+    } else {
+      setMovementErr(null);
+      setMovementMsg(null);
+    }
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.rpc("cancel_stock_adjustment_atomic", {
+        p_shop_id: shopId,
+        p_movement_id: movement.id,
+      });
+      if (error) {
+        if (sourceTab === "overview") setEditErr(error.message);
+        else setMovementErr(error.message);
+        return;
+      }
+      const msg = "ยกเลิกการปรับยอดและคืนค่าล็อตสต็อกกลับเป็นค่าก่อนหน้าเรียบร้อยแล้ว";
+      if (sourceTab === "overview") setEditMsg(msg);
+      else setMovementMsg(msg);
+      router.refresh();
+    } finally {
+      setUndoingId(null);
+    }
+  }
+
+  async function handleUndoPrepBatch(
+    batchId: string,
+    sourceTab: "prep" | "movements",
+    buttonKey?: string
+  ) {
+    if (
+      !window.confirm(
+        "ยืนยันยกเลิกรอบปอก/เตรียมผลไม้นี้?\nระบบจะคืนสต็อกวัตถุดิบดิบกลับเข้าล็อตเดิม และลบล็อตเนื้อพร้อมใช้ที่สร้างขึ้น"
+      )
+    ) {
+      return;
+    }
+    setUndoingId(buttonKey ?? batchId);
+    if (sourceTab === "prep") {
+      setPrepErr(null);
+      setPrepMsg(null);
+    } else {
+      setMovementErr(null);
+      setMovementMsg(null);
+    }
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.rpc("cancel_preparation_batch_atomic", {
+        p_shop_id: shopId,
+        p_batch_id: batchId,
+      });
+      if (error) {
+        if (sourceTab === "prep") setPrepErr(error.message);
+        else setMovementErr(error.message);
+        return;
+      }
+      const msg = "ยกเลิกรอบเตรียมผลไม้และคืนสต็อกวัตถุดิบดิบเรียบร้อยแล้ว";
+      if (sourceTab === "prep") setPrepMsg(msg);
+      else setMovementMsg(msg);
+      router.refresh();
+    } finally {
+      setUndoingId(null);
+    }
+  }
+
+  async function handleUndoWaste(
+    wasteId: string,
+    sourceTab: "waste" | "movements",
+    buttonKey?: string
+  ) {
+    if (
+      !window.confirm(
+        "ยืนยันยกเลิกรายการของเสียนี้ และคืนจำนวนสต็อกกลับเข้าล็อตเดิม?"
+      )
+    ) {
+      return;
+    }
+    setUndoingId(buttonKey ?? wasteId);
+    if (sourceTab === "waste") {
+      setWasteErr(null);
+      setWasteMsg(null);
+    } else {
+      setMovementErr(null);
+      setMovementMsg(null);
+    }
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.rpc("cancel_waste_record_atomic", {
+        p_shop_id: shopId,
+        p_waste_id: wasteId,
+      });
+      if (error) {
+        if (sourceTab === "waste") setWasteErr(error.message);
+        else setMovementErr(error.message);
+        return;
+      }
+      const msg = "ยกเลิกรายการของเสียและคืนสต็อกกลับเข้าล็อตเดิมเรียบร้อยแล้ว";
+      if (sourceTab === "waste") setWasteMsg(msg);
+      else setMovementMsg(msg);
+      router.refresh();
+    } finally {
+      setUndoingId(null);
     }
   }
 
@@ -822,14 +981,41 @@ export function InventoryClient({
                               : "-"}
                           </td>
                           <td className="py-2.5 text-right">
-                            <button
-                              type="button"
-                              onClick={() => startEditLot(lot)}
-                              className="inline-flex items-center gap-1 rounded-lg border border-stone-200 px-2.5 py-1 text-xs font-medium text-stone-700 hover:bg-stone-100"
-                            >
-                              <Pencil className="h-3 w-3" />
-                              แก้ไข
-                            </button>
+                            <div className="inline-flex items-center justify-end gap-1.5">
+                              {latestAdjustmentByLotId.has(lot.id) && (
+                                <button
+                                  type="button"
+                                  disabled={
+                                    undoingId ===
+                                    latestAdjustmentByLotId.get(lot.id)?.id
+                                  }
+                                  onClick={() => {
+                                    const mv = latestAdjustmentByLotId.get(
+                                      lot.id
+                                    );
+                                    if (mv) handleUndoAdjustment(mv, "overview");
+                                  }}
+                                  title="ยกเลิกการแก้ไขล่าสุดของล็อตนี้และคืนค่าก่อนหน้า"
+                                  className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800 hover:bg-amber-100 disabled:opacity-50"
+                                >
+                                  {undoingId ===
+                                  latestAdjustmentByLotId.get(lot.id)?.id ? (
+                                    <Loader2 className="h-3 w-3 animate-spin" />
+                                  ) : (
+                                    <RotateCcw className="h-3 w-3" />
+                                  )}
+                                  คืนค่า
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => startEditLot(lot)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-stone-200 px-2.5 py-1 text-xs font-medium text-stone-700 hover:bg-stone-100"
+                              >
+                                <Pencil className="h-3 w-3" />
+                                แก้ไข
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       );
@@ -1005,7 +1191,8 @@ export function InventoryClient({
                       <th className="pb-2.5 pr-4">วัตถุดิบ</th>
                       <th className="pb-2.5 pr-4 text-right">ก่อน → หลังเตรียม</th>
                       <th className="pb-2.5 pr-4 text-center">Yield %</th>
-                      <th className="pb-2.5 text-right">ต้นทุนพร้อมใช้/หน่วย</th>
+                      <th className="pb-2.5 pr-4 text-right">ต้นทุนพร้อมใช้/หน่วย</th>
+                      <th className="pb-2.5 text-right">จัดการ</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-stone-100">
@@ -1028,8 +1215,23 @@ export function InventoryClient({
                             {formatNumber(Number(b.yield_percent), 2)}%
                           </span>
                         </td>
-                        <td className="py-2.5 text-right font-semibold text-emerald-800">
+                        <td className="py-2.5 pr-4 text-right font-semibold text-emerald-800">
                           {formatBaht(Number(b.usable_unit_cost), 4)}
+                        </td>
+                        <td className="py-2.5 text-right">
+                          <button
+                            type="button"
+                            disabled={undoingId === b.id}
+                            onClick={() => handleUndoPrepBatch(b.id, "prep")}
+                            className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-100 disabled:opacity-50"
+                          >
+                            {undoingId === b.id ? (
+                              <Loader2 className="h-3 w-3 animate-spin" />
+                            ) : (
+                              <RotateCcw className="h-3 w-3" />
+                            )}
+                            ยกเลิก &amp; คืนค่า
+                          </button>
                         </td>
                       </tr>
                     ))}
@@ -1170,7 +1372,8 @@ export function InventoryClient({
                       <th className="pb-2.5 pr-4">รายการ</th>
                       <th className="pb-2.5 pr-4">สาเหตุ</th>
                       <th className="pb-2.5 pr-4 text-right">ปริมาณ</th>
-                      <th className="pb-2.5 text-right">มูลค่าสูญเสีย</th>
+                      <th className="pb-2.5 pr-4 text-right">มูลค่าสูญเสีย</th>
+                      <th className="pb-2.5 text-right">จัดการ</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-stone-100">
@@ -1194,8 +1397,23 @@ export function InventoryClient({
                           <td className="py-2.5 pr-4 text-right text-stone-700">
                             {formatNumber(Number(w.quantity), 2)} {u}
                           </td>
-                          <td className="py-2.5 text-right font-semibold text-red-600">
+                          <td className="py-2.5 pr-4 text-right font-semibold text-red-600">
                             -{formatBaht(Number(w.total_cost))}
+                          </td>
+                          <td className="py-2.5 text-right">
+                            <button
+                              type="button"
+                              disabled={undoingId === w.id}
+                              onClick={() => handleUndoWaste(w.id, "waste")}
+                              className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-100 disabled:opacity-50"
+                            >
+                              {undoingId === w.id ? (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              ) : (
+                                <RotateCcw className="h-3 w-3" />
+                              )}
+                              ยกเลิก &amp; คืนค่า
+                            </button>
                           </td>
                         </tr>
                       );
@@ -1211,9 +1429,29 @@ export function InventoryClient({
       {/* TAB 4: Stock Movements */}
       {tab === "movements" && (
         <div className="rounded-xl border border-stone-200 bg-white p-6">
-          <h2 className="text-base font-semibold text-stone-900">
-            ประวัติการเคลื่อนไหวสต็อกทั้งหมด (Audit Trail)
-          </h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-semibold text-stone-900">
+                ประวัติการเคลื่อนไหวสต็อกทั้งหมด (Audit Trail)
+              </h2>
+              <p className="mt-0.5 text-xs text-stone-500">
+                สามารถกดยกเลิกและคืนค่าเดิมได้สำหรับรายการปรับยอดสต็อก, ปอก/เตรียมผลไม้ และบันทึกของเสีย
+              </p>
+            </div>
+          </div>
+
+          {movementErr && (
+            <p className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+              {movementErr}
+            </p>
+          )}
+          {movementMsg && (
+            <p className="mt-3 flex items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+              <Check className="h-4 w-4" />
+              {movementMsg}
+            </p>
+          )}
+
           <div className="mt-4 overflow-x-auto">
             {movements.length === 0 ? (
               <p className="py-8 text-center text-sm text-stone-500">
@@ -1227,13 +1465,21 @@ export function InventoryClient({
                     <th className="pb-2.5 pr-4">ประเภท</th>
                     <th className="pb-2.5 pr-4">รายการ</th>
                     <th className="pb-2.5 pr-4 text-right">เปลี่ยนแปลง</th>
-                    <th className="pb-2.5 text-right">มูลค่า</th>
+                    <th className="pb-2.5 pr-4 text-right">มูลค่า</th>
+                    <th className="pb-2.5 text-right">จัดการ</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-stone-100">
                   {movements.map((m) => {
                     const u = unitsMap.get(m.unit_id)?.code ?? "";
                     const isPositive = Number(m.quantity_delta) >= 0;
+                    const canUndoAdj = m.movement_type === "adjustment" && Boolean(m.lot_id);
+                    const canUndoPrep =
+                      m.reference_type === "preparation_batch" && Boolean(m.reference_id);
+                    const canUndoWaste =
+                      m.reference_type === "waste_record" && Boolean(m.reference_id);
+                    const canUndo = canUndoAdj || canUndoPrep || canUndoWaste;
+
                     return (
                       <tr key={m.id}>
                         <td className="py-2.5 pr-4 text-xs text-stone-600">
@@ -1262,8 +1508,43 @@ export function InventoryClient({
                           {isPositive ? "+" : ""}
                           {formatNumber(Number(m.quantity_delta), 2)} {u}
                         </td>
-                        <td className="py-2.5 text-right text-xs text-stone-700">
+                        <td className="py-2.5 pr-4 text-right text-xs text-stone-700">
                           {formatBaht(Number(m.total_cost))}
+                        </td>
+                        <td className="py-2.5 text-right">
+                          {canUndo ? (
+                            <button
+                              type="button"
+                              disabled={undoingId === m.id}
+                              onClick={() => {
+                                if (canUndoAdj) {
+                                  handleUndoAdjustment(m, "movements");
+                                } else if (canUndoPrep && m.reference_id) {
+                                  handleUndoPrepBatch(
+                                    m.reference_id,
+                                    "movements",
+                                    m.id
+                                  );
+                                } else if (canUndoWaste && m.reference_id) {
+                                  handleUndoWaste(
+                                    m.reference_id,
+                                    "movements",
+                                    m.id
+                                  );
+                                }
+                              }}
+                              className="inline-flex items-center gap-1 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800 hover:bg-amber-100 disabled:opacity-50"
+                            >
+                              {undoingId === m.id ? (
+                                <Loader2 className="h-3 w-3 animate-spin" />
+                              ) : (
+                                <RotateCcw className="h-3 w-3" />
+                              )}
+                              ยกเลิก &amp; คืนค่า
+                            </button>
+                          ) : (
+                            <span className="text-xs text-stone-400">—</span>
+                          )}
                         </td>
                       </tr>
                     );

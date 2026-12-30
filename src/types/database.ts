@@ -224,6 +224,11 @@ export interface StockMovement {
   reference_type: string | null;
   reference_id: string | null;
   note: string | null;
+  previous_state?: {
+    remaining_quantity?: number;
+    unit_cost?: number;
+    expiry_date?: string | null;
+  } | null;
   created_at: string;
 }
 
