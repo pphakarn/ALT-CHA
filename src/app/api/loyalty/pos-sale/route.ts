@@ -74,9 +74,23 @@ export async function POST(request: Request) {
     .order("created_at", { ascending: true })
     .limit(1);
 
-  if (shopErr || !shops || shops.length === 0) {
+  if (shopErr) {
     return NextResponse.json(
-      { ok: false, error: "ไม่พบข้อมูลร้านในระบบหลังบ้าน" },
+      {
+        ok: false,
+        error: `เชื่อมต่อ Supabase (shops) ไม่สำเร็จ: ${shopErr.message}`,
+      },
+      { status: 500 }
+    );
+  }
+
+  if (!shops || shops.length === 0) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error:
+          "ไม่พบข้อมูลร้านในระบบหลังบ้าน (ตรวจสอบว่า SUPABASE_SERVICE_ROLE_KEY บน Vercel เป็นคีย์ service_role ไม่ใช่ anon)",
+      },
       { status: 500 }
     );
   }
