@@ -7,6 +7,6 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|api/loyalty/pos-sale|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|api/loyalty/pos-sale|api/loyalty/pos-cancel|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

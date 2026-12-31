@@ -29,6 +29,7 @@ import {
 import {
   formatBaht,
   formatThaiDate,
+  formatThaiDateTime,
   getBangkokTodayStr,
   toBangkokDateStr,
 } from "@/lib/format";
@@ -1066,23 +1067,32 @@ export function SalesClient({
 
   const filteredOrders = useMemo(() => {
     const q = orderSearch.trim().toLowerCase();
-    return sales.filter((s) => {
-      if (orderDateFilter && toBangkokDateStr(s.sold_at) !== orderDateFilter) {
-        return false;
-      }
-      if (!q) return true;
-      const items = itemsBySaleId.get(s.id) ?? [];
-      const menuText = items
-        .map((it) => menusMap.get(it.menu_id)?.name ?? "")
-        .join(" ")
-        .toLowerCase();
-      return (
-        s.order_number.toLowerCase().includes(q) ||
-        CHANNEL_LABELS[s.channel].toLowerCase().includes(q) ||
-        (s.note ?? "").toLowerCase().includes(q) ||
-        menuText.includes(q)
-      );
-    });
+    return sales
+      .filter((s) => {
+        if (orderDateFilter && toBangkokDateStr(s.sold_at) !== orderDateFilter) {
+          return false;
+        }
+        if (!q) return true;
+        const items = itemsBySaleId.get(s.id) ?? [];
+        const menuText = items
+          .map((it) => menusMap.get(it.menu_id)?.name ?? "")
+          .join(" ")
+          .toLowerCase();
+        return (
+          s.order_number.toLowerCase().includes(q) ||
+          CHANNEL_LABELS[s.channel].toLowerCase().includes(q) ||
+          (s.note ?? "").toLowerCase().includes(q) ||
+          menuText.includes(q)
+        );
+      })
+      .sort((a, b) => {
+        const diffSold =
+          new Date(b.sold_at).getTime() - new Date(a.sold_at).getTime();
+        if (diffSold !== 0) return diffSold;
+        return (
+          new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+        );
+      });
   }, [sales, orderSearch, orderDateFilter, itemsBySaleId, menusMap]);
 
   const filteredCashSubtotal = useMemo(() => {
@@ -2197,7 +2207,7 @@ export function SalesClient({
                 <table className="w-full text-left text-sm">
                   <thead>
                     <tr className="border-b border-stone-200 text-xs font-medium text-stone-500">
-                      <th className="pb-2.5 pr-4">เลขออเดอร์ / วันที่</th>
+                      <th className="pb-2.5 pr-4">เลขออเดอร์ / วันที่-เวลา</th>
                       <th className="pb-2.5 pr-4">ช่องทาง</th>
                       <th className="pb-2.5 pr-4">รายการ</th>
                       <th className="pb-2.5 pr-4 text-right">ยอดขาย / GP</th>
@@ -2229,7 +2239,7 @@ export function SalesClient({
                               {s.order_number}
                             </p>
                             <p className="text-xs text-stone-500">
-                              {formatThaiDate(s.sold_at)}
+                              {formatThaiDateTime(s.sold_at)}
                             </p>
                           </td>
                           <td className="py-3 pr-4 text-xs text-stone-700">
