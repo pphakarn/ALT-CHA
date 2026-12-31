@@ -127,8 +127,21 @@ export function EquipmentSuppliersClient({
           setEqErr(error.message);
           return;
         }
+        const updatedEq = data as Equipment;
+        // Keep linked cash_transactions row in sync when equipment price/name/date is edited
+        await supabase
+          .from("cash_transactions")
+          .update({
+            amount: price,
+            occurred_at: new Date(`${eqForm.purchased_at}T12:00:00`).toISOString(),
+            note: `ซื้ออุปกรณ์: ${updatedEq.name}`,
+          })
+          .eq("shop_id", shopId)
+          .eq("reference_type", "equipment")
+          .eq("reference_id", eqEditId);
+
         setEquipment((prev) =>
-          prev.map((r) => (r.id === eqEditId ? (data as Equipment) : r))
+          prev.map((r) => (r.id === eqEditId ? updatedEq : r))
         );
         resetEqForm();
       } else {
