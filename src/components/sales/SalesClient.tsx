@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowDownLeft,
+  ArrowLeftRight,
   ArrowUpRight,
   Banknote,
   Check,
@@ -234,6 +235,16 @@ export function SalesClient({
   const [setFees, setSetFees] = useState("");
   const [setNote, setSetNote] = useState("");
   const [savingSet, setSavingSet] = useState(false);
+
+  // --- Cash <-> QR Internal Transfer State ---
+  const [transferDir, setTransferDir] = useState<"cash_to_qr" | "qr_to_cash">(
+    "cash_to_qr"
+  );
+  const [transferAmount, setTransferAmount] = useState("");
+  const [transferNote, setTransferNote] = useState("");
+  const [savingTransfer, setSavingTransfer] = useState(false);
+  const [transferErr, setTransferErr] = useState<string | null>(null);
+  const [transferMsg, setTransferMsg] = useState<string | null>(null);
 
   const menusMap = useMemo(
     () => new Map(menus.map((m) => [m.id, m])),
@@ -922,6 +933,69 @@ export function SalesClient({
     }
   }
 
+  async function handleChannelTransfer(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setTransferErr(null);
+    setTransferMsg(null);
+
+    const amt = Math.round((Number(transferAmount) || 0) * 100) / 100;
+    if (!Number.isFinite(amt) || amt <= 0) {
+      setTransferErr("กรุณากรอกจำนวนเงินที่ต้องการย้ายให้มากกว่า 0");
+      return;
+    }
+
+    const fromChannel: PaymentMethodType =
+      transferDir === "cash_to_qr" ? "cash" : "qr_transfer";
+    const toChannel: PaymentMethodType =
+      transferDir === "cash_to_qr" ? "qr_transfer" : "cash";
+    const dirLabel =
+      transferDir === "cash_to_qr"
+        ? "ย้ายเงินสด → โอน/QR"
+        : "ย้ายโอน/QR → เงินสด";
+    const suffix = transferNote.trim() ? ` (${transferNote.trim()})` : "";
+    const nowIso = new Date().toISOString();
+    const transferRefId = crypto.randomUUID();
+
+    setSavingTransfer(true);
+    try {
+      const supabase = createClient();
+      const { error } = await supabase.from("cash_transactions").insert([
+        {
+          shop_id: shopId,
+          occurred_at: nowIso,
+          direction: "out",
+          channel: fromChannel,
+          amount: amt,
+          reference_type: "cash_transfer",
+          reference_id: transferRefId,
+          note: `${dirLabel} [โอนออก]${suffix}`,
+        },
+        {
+          shop_id: shopId,
+          occurred_at: nowIso,
+          direction: "in",
+          channel: toChannel,
+          amount: amt,
+          reference_type: "cash_transfer",
+          reference_id: transferRefId,
+          note: `${dirLabel} [รับเข้า]${suffix}`,
+        },
+      ]);
+
+      if (error) {
+        setTransferErr(error.message);
+        return;
+      }
+
+      setTransferAmount("");
+      setTransferNote("");
+      setTransferMsg(`${dirLabel} จำนวน ${formatBaht(amt)} เรียบร้อยแล้ว`);
+      router.refresh();
+    } finally {
+      setSavingTransfer(false);
+    }
+  }
+
   const salesMap = useMemo(() => new Map(sales.map((s) => [s.id, s])), [sales]);
   const settlementsMap = useMemo(
     () => new Map(settlements.map((st) => [st.id, st])),
@@ -965,13 +1039,19 @@ export function SalesClient({
       const amt = Number(tx.amount);
       if (tx.direction === "in") {
         byChannel[tx.channel] = (byChannel[tx.channel] ?? 0) + amt;
-        if (tx.reference_type !== "platform_settlement") {
+        if (
+          tx.reference_type !== "platform_settlement" &&
+          tx.reference_type !== "cash_transfer"
+        ) {
           totalIn += amt;
         }
       } else {
         byChannel[tx.channel] = (byChannel[tx.channel] ?? 0) - amt;
-        if (tx.reference_type === "platform_settlement") {
-          // Internal transfer between Platform Wallet and Bank — not a real outflow
+        if (
+          tx.reference_type === "platform_settlement" ||
+          tx.reference_type === "cash_transfer"
+        ) {
+          // Internal transfer between wallets/channels — not a real outflow
         } else if (tx.reference_type === "sale_cancel") {
           // Cancelled sale reversal — deduct from inflow instead of inflating outflow
           totalIn -= amt;
@@ -1050,7 +1130,9 @@ export function SalesClient({
       if (cashFilter === "all") return true;
       if (cashFilter === "in") {
         return (
-          (tx.direction === "in" && tx.reference_type !== "platform_settlement") ||
+          (tx.direction === "in" &&
+            tx.reference_type !== "platform_settlement" &&
+            tx.reference_type !== "cash_transfer") ||
           tx.reference_type === "sale_cancel"
         );
       }
@@ -1058,6 +1140,7 @@ export function SalesClient({
         return (
           tx.direction === "out" &&
           tx.reference_type !== "platform_settlement" &&
+          tx.reference_type !== "cash_transfer" &&
           tx.reference_type !== "sale_cancel"
         );
       }
@@ -2730,6 +2813,97 @@ export function SalesClient({
               )}
             </div>
           </div>
+
+          {/* Internal Cash <-> QR Transfer Form */}
+          <form
+            onSubmit={handleChannelTransfer}
+            className="rounded-xl border border-[#EDE4C5] bg-[#FFFBF0] p-4"
+          >
+            <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <ArrowLeftRight className="h-4 w-4 text-[#0055FF]" />
+                  <h3 className="text-sm font-bold text-[#101B33]">
+                    ย้ายเงินระหว่างช่องทาง (เงินสด ↔ โอน / QR)
+                  </h3>
+                </div>
+                <p className="text-xs text-stone-500">
+                  ใช้เมื่อนำเงินสดฝากเข้าบัญชีธนาคาร หรือถอนเงินโอนมาเก็บเป็นเงินสด (ไม่กระทบยอดขาย/กำไร)
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex rounded-lg border border-stone-200 bg-white p-0.5 text-xs font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => setTransferDir("cash_to_qr")}
+                    className={`rounded-md px-3 py-1.5 transition ${
+                      transferDir === "cash_to_qr"
+                        ? "bg-[#0055FF] text-white"
+                        : "text-stone-600 hover:text-stone-900"
+                    }`}
+                  >
+                    เงินสด → โอน/QR
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTransferDir("qr_to_cash")}
+                    className={`rounded-md px-3 py-1.5 transition ${
+                      transferDir === "qr_to_cash"
+                        ? "bg-[#0055FF] text-white"
+                        : "text-stone-600 hover:text-stone-900"
+                    }`}
+                  >
+                    โอน/QR → เงินสด
+                  </button>
+                </div>
+
+                <input
+                  type="number"
+                  required
+                  min={0.01}
+                  step="any"
+                  placeholder="จำนวนเงิน (บาท)"
+                  value={transferAmount}
+                  onChange={(e) => setTransferAmount(e.target.value)}
+                  className="w-36 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm outline-none focus:border-[#0055FF]"
+                />
+
+                <input
+                  type="text"
+                  placeholder="หมายเหตุ เช่น ฝากเข้าบัญชี"
+                  value={transferNote}
+                  onChange={(e) => setTransferNote(e.target.value)}
+                  className="w-44 rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm outline-none focus:border-[#0055FF]"
+                />
+
+                <button
+                  type="submit"
+                  disabled={savingTransfer || !transferAmount}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#0055FF] px-4 py-2 text-xs font-bold text-white hover:bg-[#0044CC] disabled:opacity-50"
+                >
+                  {savingTransfer ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <ArrowLeftRight className="h-3.5 w-3.5" />
+                  )}
+                  ยืนยันย้ายเงิน
+                </button>
+              </div>
+            </div>
+
+            {transferErr && (
+              <p className="mt-2 text-xs font-medium text-red-600">
+                {transferErr}
+              </p>
+            )}
+            {transferMsg && (
+              <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-emerald-700">
+                <Check className="h-3.5 w-3.5" />
+                {transferMsg}
+              </p>
+            )}
+          </form>
 
           <div className="rounded-xl border border-stone-200 bg-white p-6">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
