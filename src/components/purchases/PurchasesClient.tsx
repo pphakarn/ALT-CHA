@@ -399,11 +399,11 @@ export function PurchasesClient({
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-stone-900">
-          การซื้อสินค้า (Purchasing)
+        <h1 className="text-2xl font-extrabold tracking-tight text-[#0C1A36]">
+          ซื้อของเข้าสต็อก
         </h1>
-        <p className="mt-1 text-sm text-stone-600">
-          บันทึกการซื้อวัตถุดิบและบรรจุภัณฑ์ พร้อมกระจายส่วนลด/ค่าขนส่งเข้าต้นทุนล็อต FIFO อัตโนมัติ
+        <p className="mt-1 text-sm text-stone-500">
+          บันทึกบิลซื้อผลไม้ ใบชา และขวด ระบบเติมสต็อกและลงรายจ่ายให้อัตโนมัติ
         </p>
       </div>
 

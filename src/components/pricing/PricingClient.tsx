@@ -347,11 +347,11 @@ export function PricingClient({
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-stone-900">
-          ต้นทุนและราคาขาย (Pricing &amp; Margin Analyzer)
+        <h1 className="text-2xl font-extrabold tracking-tight text-[#0C1A36]">
+          ตั้งราคาขาย
         </h1>
-        <p className="mt-1 text-sm text-stone-600">
-          เลือกวิเคราะห์ทีละเมนู หรือเลือกหลายเมนูพร้อมกันเพื่อเทียบกำไรและตั้งราคาขายหน้าร้าน / Delivery ในคลิกเดียว
+        <p className="mt-1 text-sm text-stone-500">
+          ดูต้นทุน เทียบกำไร และตั้งราคาหน้าร้าน / เดลิเวอรี
         </p>
       </div>
 

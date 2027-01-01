@@ -2,9 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
   AlertTriangle,
-  ArrowRight,
   Boxes,
-  Calculator,
   ExternalLink,
   FileSpreadsheet,
   Plus,
@@ -336,7 +334,7 @@ export default async function HomePage() {
               {formatBaht(monthEstimatedProfit)}
             </p>
             <p className="mt-1 text-xs text-stone-600">
-              หลังหักต้นทุน, GP และค่าใช้จ่าย →
+              หลังหักต้นทุนและค่าใช้จ่ายแล้ว →
             </p>
           </Link>
 
@@ -346,7 +344,7 @@ export default async function HomePage() {
           >
             <div className="flex items-center justify-between">
               <p className="text-xs font-semibold text-stone-500">
-                มูลค่าสต็อกคงเหลือ
+                ของในสต็อกตอนนี้
               </p>
               <Boxes className="h-4 w-4 text-[#0055FF]" />
             </div>
@@ -354,7 +352,7 @@ export default async function HomePage() {
               {formatBaht(inventoryValuation)}
             </p>
             <p className="mt-1 text-xs text-stone-500">
-              วัตถุดิบ + บรรจุภัณฑ์ (FIFO) →
+              มูลค่าวัตถุดิบและขวดคงเหลือ →
             </p>
           </Link>
 
@@ -441,55 +439,7 @@ export default async function HomePage() {
           </div>
         )}
 
-        {/* Quick Navigation Cards */}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            {
-              href: "/sales",
-              title: "ขายสินค้า & กระแสเงินสด",
-              desc: "บันทึกขาย ดูยอดเงินสด/โอน และปิดยอดวัน",
-              icon: Receipt,
-            },
-            {
-              href: "/purchases",
-              title: "รับซื้อสินค้าเข้าสต็อก",
-              desc: "บันทึกซื้อผลไม้ ใบชา และบรรจุภัณฑ์",
-              icon: ShoppingCart,
-            },
-            {
-              href: "/pricing",
-              title: "คำนวณต้นทุน & ราคาขาย",
-              desc: "ดูราคาแนะนำหน้าร้าน/GP และกำไรต่อขวด",
-              icon: Calculator,
-            },
-            {
-              href: "/reports",
-              title: "งบกำไรขาดทุน (P&L)",
-              desc: "ดูจุดคุ้มทุน รายได้-รายจ่าย และ Export CSV",
-              icon: FileSpreadsheet,
-            },
-          ].map((card) => {
-            const Icon = card.icon;
-            return (
-              <Link
-                key={card.href}
-                href={card.href}
-                className="group rounded-2xl border border-[#EAE2C8] bg-white p-5 shadow-2xs transition hover:border-[#0055FF]/50 hover:shadow-sm"
-              >
-                <div className="flex items-center justify-between">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EEF4FF] text-[#0055FF] transition group-hover:bg-[#0055FF] group-hover:text-white">
-                    <Icon className="h-5 w-5" />
-                  </div>
-                  <ArrowRight className="h-4 w-4 text-stone-400 transition group-hover:translate-x-0.5 group-hover:text-[#0055FF]" />
-                </div>
-                <h2 className="mt-3.5 text-sm font-bold text-[#0C1A36]">
-                  {card.title}
-                </h2>
-                <p className="mt-1 text-xs text-stone-500 leading-relaxed">{card.desc}</p>
-              </Link>
-            );
-          })}
-        </div>
+        {/* End of Dashboard */}
       </div>
     </AppShell>
   );
