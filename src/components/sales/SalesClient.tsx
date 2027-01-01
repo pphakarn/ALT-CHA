@@ -1407,11 +1407,11 @@ export function SalesClient({
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-[#0C1A36]">
-          ขาย &amp; การเงิน
+        <h1 className="text-2xl font-bold tracking-tight text-stone-900">
+          ขายสินค้า &amp; การเงิน (Sales, Expenses &amp; Cash Flow)
         </h1>
-        <p className="mt-1 text-sm text-stone-500">
-          บันทึกบิลขาย ค่าใช้จ่ายร้าน และดูยอดเงินสด-เงินโอน
+        <p className="mt-1 text-sm text-stone-600">
+          บันทึกยอดขายพร้อมตัดสต็อก FIFO อัตโนมัติแบบ Atomic, บันทึกค่าใช้จ่ายร้าน, และติดตามกระแสเงินสดแยกช่องทาง
         </p>
       </div>
 

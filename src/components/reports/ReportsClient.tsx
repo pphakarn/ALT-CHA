@@ -420,11 +420,11 @@ export function ReportsClient({
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#0C1A36]">
-            สรุปกำไร-ขาดทุน
+          <h1 className="text-2xl font-bold tracking-tight text-stone-900">
+            รายงาน &amp; งบกำไร-ขาดทุน (P&amp;L &amp; Break-Even)
           </h1>
-          <p className="mt-1 text-sm text-stone-500">
-            ดูยอดขาย ต้นทุน ค่าใช้จ่าย ของเสีย และกำไรสุทธิของร้าน
+          <p className="mt-1 text-sm text-stone-600">
+            แยก Revenue, COGS, ค่าใช้จ่าย, ของเสีย และมูลค่าสต็อกออกจากกันชัดเจน พร้อม Export CSV และ Backup JSON
           </p>
         </div>
 

@@ -496,11 +496,15 @@ export function RecipesClient({
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
         <div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-[#0C1A36]">
-            สูตรเมนู &amp; ท็อปปิ้ง
+          <h1 className="text-2xl font-bold tracking-tight text-stone-900">
+            เมนูและสูตร (Recipes &amp; Base Tea)
           </h1>
-          <p className="mt-1 text-sm text-stone-500">
-            ตั้งสูตรเครื่องดื่ม ท็อปปิ้ง และน้ำชาเบส เพื่อคำนวณต้นทุนต่อขวดอัตโนมัติ
+          <p className="mt-1 text-sm text-stone-600">
+            สร้างสูตรเบสน้ำชา (เช่น 1 หม้อได้ 1,900 ml) แล้วนำไปใส่ในเมนูขวด{" "}
+            {defaultBottleMl} ml • คำนวณต้นทุน{" "}
+            <strong>
+              {costingMethod === "fifo" ? "FIFO + Auto-Yield" : "Weighted Average"}
+            </strong>
           </p>
         </div>
 

@@ -606,11 +606,11 @@ export function InventoryClient({
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-[#0C1A36]">
-          เช็กสต็อก &amp; เตรียมผลไม้
+        <h1 className="text-2xl font-bold tracking-tight text-stone-900">
+          สต็อก FIFO &amp; เตรียมผลไม้ (Inventory &amp; Yield)
         </h1>
-        <p className="mt-1 text-sm text-stone-500">
-          ดูของคงเหลือ ปอก/เตรียมผลไม้ และบันทึกของเสีย
+        <p className="mt-1 text-sm text-stone-600">
+          ติดตามสต็อกแยกล็อต FIFO บันทึกรอบปอก/เตรียมผลไม้คำนวณ Yield จริง และบันทึกของเสีย
         </p>
       </div>
 
