@@ -1304,17 +1304,27 @@ export function SalesClient({
       totalSales - totalCogs - totalGpFees - totalExpenses - totalWaste;
 
     let expectedCash = 0;
+    let cashTransferNet = 0;
     let qrTransferNet = 0;
     let qrSalesIn = 0;
     let qrSettlementIn = 0;
+    let qrTransferFromCash = 0;
     let qrOut = 0;
     for (const tx of dayCashTx) {
       const amt = Number(tx.amount);
       const signed = tx.direction === "in" ? amt : -amt;
-      if (tx.channel === "cash") expectedCash += signed;
+      if (tx.channel === "cash") {
+        if (tx.reference_type === "cash_transfer") {
+          cashTransferNet += signed;
+        } else {
+          expectedCash += signed;
+        }
+      }
       if (tx.channel === "qr_transfer") {
         qrTransferNet += signed;
-        if (tx.reference_type === "platform_settlement" && tx.direction === "in") {
+        if (tx.reference_type === "cash_transfer") {
+          qrTransferFromCash += signed;
+        } else if (tx.reference_type === "platform_settlement" && tx.direction === "in") {
           qrSettlementIn += amt;
         } else if (tx.reference_type === "sale" && tx.direction === "in") {
           qrSalesIn += amt;
@@ -1325,6 +1335,17 @@ export function SalesClient({
         }
       }
     }
+
+    const cumulativeCashBalance = cashTransactions
+      .filter(
+        (tx) =>
+          tx.channel === "cash" &&
+          toBangkokDateStr(tx.occurred_at) <= closingDate
+      )
+      .reduce(
+        (sum, tx) => sum + (tx.direction === "in" ? Number(tx.amount) : -Number(tx.amount)),
+        0
+      );
 
     const netSalesAfterFees = Math.max(0, totalSales - totalGpFees);
 
@@ -1341,9 +1362,12 @@ export function SalesClient({
       totalWaste,
       estimatedProfit,
       expectedCash,
+      cashTransferNet,
+      cumulativeCashBalance,
       qrTransferNet,
       qrSalesIn,
       qrSettlementIn,
+      qrTransferFromCash,
       qrOut,
     };
   }, [
@@ -3135,12 +3159,19 @@ export function SalesClient({
                 <p className="text-[11px] text-stone-500">
                   โอน/QR สุทธิ {formatBaht(dailySummary.qrTransferNet)}
                 </p>
-                {(dailySummary.qrSettlementIn > 0 || dailySummary.qrOut > 0) && (
+                {(dailySummary.qrSettlementIn > 0 ||
+                  dailySummary.qrOut > 0 ||
+                  dailySummary.qrTransferFromCash !== 0) && (
                   <p className="mt-0.5 text-[10px] text-stone-500">
                     ขาย {formatBaht(dailySummary.qrSalesIn)}
                     {dailySummary.qrSettlementIn > 0
                       ? ` + แอปโอน ${formatBaht(dailySummary.qrSettlementIn)}`
                       : ""}
+                    {dailySummary.qrTransferFromCash > 0
+                      ? ` + ย้ายจากเงินสด ${formatBaht(dailySummary.qrTransferFromCash)}`
+                      : dailySummary.qrTransferFromCash < 0
+                        ? ` − ย้ายไปเงินสด ${formatBaht(Math.abs(dailySummary.qrTransferFromCash))}`
+                        : ""}
                     {dailySummary.qrOut > 0
                       ? ` − จ่าย ${formatBaht(dailySummary.qrOut)}`
                       : ""}
@@ -3160,6 +3191,19 @@ export function SalesClient({
                   <p className="mt-0.5 text-lg font-bold text-stone-900">
                     {formatBaht(dailySummary.expectedCash)}
                   </p>
+                  <p className="mt-1 text-[11px] text-stone-500">
+                    สะสมในลิ้นชักถึงวันนี้:{" "}
+                    <span className="font-semibold text-stone-700">
+                      {formatBaht(dailySummary.cumulativeCashBalance)}
+                    </span>
+                  </p>
+                  {dailySummary.cashTransferNet !== 0 && (
+                    <p className="mt-0.5 text-[10px] text-sky-700">
+                      ย้ายช่องทางวันนี้:{" "}
+                      {dailySummary.cashTransferNet > 0 ? "+" : ""}
+                      {formatBaht(dailySummary.cashTransferNet)} (ไม่หักจากยอดขายวันนี้)
+                    </p>
+                  )}
                 </div>
 
                 <div>
