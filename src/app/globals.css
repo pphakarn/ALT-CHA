@@ -2,7 +2,11 @@
 
 :root {
   --background: #fffdf4;
-  --foreground: #101b33;
+  --foreground: #0c1a36;
+  --brand-blue: #0055ff;
+  --brand-blue-dark: #0044cc;
+  --brand-yellow: #fed74f;
+  --surface-border: #eae2c8;
 }
 
 body {
@@ -10,6 +14,29 @@ body {
   color: var(--foreground);
   font-family: "Noto Sans Thai", "Inter", -apple-system, BlinkMacSystemFont, sans-serif;
   -webkit-tap-highlight-color: transparent;
+  font-variant-numeric: tabular-nums;
+}
+
+::selection {
+  background-color: #fed74f;
+  color: #003ec2;
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  accent-color: #0055ff;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #0055ff;
+  outline-offset: 2px;
 }
 
 /* Prevent iOS Safari auto-zoom when focusing inputs on mobile */

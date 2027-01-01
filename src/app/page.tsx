@@ -5,7 +5,10 @@ import {
   ArrowRight,
   Boxes,
   Calculator,
+  ExternalLink,
   FileSpreadsheet,
+  Plus,
+  QrCode,
   Receipt,
   ShoppingCart,
 } from "lucide-react";
@@ -245,104 +248,170 @@ export default async function HomePage() {
   return (
     <AppShell userEmail={userEmail}>
       <div className="space-y-6">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-stone-900">
-            {shopName} — ภาพรวมเดือนนี้
-          </h1>
-          <p className="mt-1 text-sm text-stone-600">
-            สรุปยอดขาย กำไร มูลค่าสต็อก และรายการที่ต้องดำเนินการ
-          </p>
+        {/* Header + Primary Action Bar */}
+        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+          <div>
+            <h1 className="text-2xl font-extrabold tracking-tight text-[#0C1A36]">
+              {shopName} — ภาพรวมเดือนนี้
+            </h1>
+            <p className="mt-1 text-sm text-stone-500">
+              สรุปยอดขาย กำไร สต็อกคงเหลือ และรายการที่ต้องจัดการ
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/sales"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0055FF] px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#0044CC] active:scale-[0.98]"
+            >
+              <Plus className="h-4 w-4" />
+              บันทึกขาย
+            </Link>
+            <Link
+              href="/purchases"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#EAE2C8] bg-white px-4 py-2.5 text-xs font-bold text-[#0C1A36] transition hover:border-[#0055FF]/40 hover:bg-[#EEF4FF] active:scale-[0.98]"
+            >
+              <ShoppingCart className="h-4 w-4 text-[#0055FF]" />
+              ซื้อของเข้า
+            </Link>
+            <a
+              href="https://alt-cha-loyalty.pages.dev/staff"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#FED74F] px-4 py-2.5 text-xs font-extrabold text-[#003EC2] transition hover:bg-[#F7CB35] active:scale-[0.98]"
+            >
+              <QrCode className="h-4 w-4" />
+              เปิด POS
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          </div>
         </div>
 
         {isConfigured && schemaError && (
           <SchemaRequiredNotice errorMessage={schemaError} />
         )}
 
-        {/* 4 Focused Executive KPIs */}
+        {/* 4 Clickable Executive KPIs */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-xl border border-stone-200 bg-white p-5">
-            <p className="text-xs font-medium text-stone-500">ยอดขายเดือนนี้</p>
-            <p className="mt-1 text-2xl font-bold text-stone-900">
+          <Link
+            href="/sales"
+            className="group rounded-2xl border border-[#EAE2C8] bg-white p-5 shadow-2xs transition hover:border-[#0055FF]/50 hover:shadow-sm"
+          >
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold text-stone-500">ยอดขายเดือนนี้</p>
+              <Receipt className="h-4 w-4 text-[#0055FF]" />
+            </div>
+            <p className="mt-2 text-2xl font-extrabold text-[#0C1A36] tabular-nums">
               {formatBaht(monthRevenue)}
             </p>
-            <p className="mt-0.5 text-xs text-stone-500">
-              {monthBottles} ขวดที่ขายได้
+            <p className="mt-1 text-xs font-medium text-stone-500">
+              {monthBottles} ขวดที่ขายได้ →
             </p>
-          </div>
+          </Link>
 
-          <div
-            className={`rounded-xl border p-5 ${
+          <Link
+            href="/reports"
+            className={`group rounded-2xl border p-5 shadow-2xs transition hover:shadow-sm ${
               monthEstimatedProfit >= 0
-                ? "border-emerald-200 bg-emerald-50/70"
-                : "border-red-200 bg-red-50/70"
+                ? "border-emerald-200 bg-emerald-50/75 hover:border-emerald-400"
+                : "border-red-200 bg-red-50/75 hover:border-red-400"
             }`}
           >
-            <p className="text-xs font-semibold text-stone-700">
-              กำไรสุทธิเบื้องต้นเดือนนี้
-            </p>
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-bold text-stone-700">
+                กำไรสุทธิเดือนนี้
+              </p>
+              <FileSpreadsheet
+                className={`h-4 w-4 ${
+                  monthEstimatedProfit >= 0 ? "text-emerald-700" : "text-red-600"
+                }`}
+              />
+            </div>
             <p
-              className={`mt-1 text-2xl font-bold ${
+              className={`mt-2 text-2xl font-extrabold tabular-nums ${
                 monthEstimatedProfit >= 0 ? "text-emerald-900" : "text-red-700"
               }`}
             >
               {monthEstimatedProfit >= 0 ? "+" : ""}
               {formatBaht(monthEstimatedProfit)}
             </p>
-            <p className="mt-0.5 text-xs text-stone-600">
-              หลังหัก COGS, GP และค่าใช้จ่าย
+            <p className="mt-1 text-xs text-stone-600">
+              หลังหักต้นทุน, GP และค่าใช้จ่าย →
             </p>
-          </div>
+          </Link>
 
-          <div className="rounded-xl border border-stone-200 bg-white p-5">
-            <p className="text-xs font-medium text-stone-500">
-              มูลค่าสต็อกคงเหลือ
-            </p>
-            <p className="mt-1 text-2xl font-bold text-sky-900">
+          <Link
+            href="/inventory"
+            className="group rounded-2xl border border-[#EAE2C8] bg-white p-5 shadow-2xs transition hover:border-[#0055FF]/50 hover:shadow-sm"
+          >
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold text-stone-500">
+                มูลค่าสต็อกคงเหลือ
+              </p>
+              <Boxes className="h-4 w-4 text-[#0055FF]" />
+            </div>
+            <p className="mt-2 text-2xl font-extrabold text-[#0055FF] tabular-nums">
               {formatBaht(inventoryValuation)}
             </p>
-            <p className="mt-0.5 text-xs text-stone-500">
-              วัตถุดิบ + บรรจุภัณฑ์ (FIFO)
+            <p className="mt-1 text-xs text-stone-500">
+              วัตถุดิบ + บรรจุภัณฑ์ (FIFO) →
             </p>
-          </div>
+          </Link>
 
-          <div
-            className={`rounded-xl border p-5 ${
+          <Link
+            href="/inventory"
+            className={`group rounded-2xl border p-5 shadow-2xs transition hover:shadow-sm ${
               totalAlerts > 0
-                ? "border-amber-200 bg-amber-50/70"
-                : "border-stone-200 bg-white"
+                ? "border-[#FED74F] bg-[#FFF8DB] hover:border-[#E5B820]"
+                : "border-[#EAE2C8] bg-white hover:border-[#0055FF]/40"
             }`}
           >
-            <p className="text-xs font-medium text-stone-600">
-              รายการที่ต้องดำเนินการ
-            </p>
-            <p className="mt-1 text-2xl font-bold text-stone-900">
+            <div className="flex items-center justify-between">
+              <p className="text-xs font-semibold text-stone-600">
+                แจ้งเตือนสต็อก
+              </p>
+              <AlertTriangle
+                className={`h-4 w-4 ${
+                  totalAlerts > 0 ? "text-amber-600" : "text-stone-400"
+                }`}
+              />
+            </div>
+            <p className="mt-2 text-2xl font-extrabold text-[#0C1A36] tabular-nums">
               {totalAlerts} รายการ
             </p>
-            <p className="mt-0.5 text-xs text-stone-500">
+            <p className="mt-1 text-xs text-stone-600">
               สต็อกต่ำ {lowStockAlerts.length} • ใกล้หมดอายุ{" "}
               {expiringAlerts.length}
             </p>
-          </div>
+          </Link>
         </div>
 
         {/* Actionable Alerts */}
         {totalAlerts > 0 && (
-          <div className="rounded-xl border border-amber-200 bg-amber-50/50 p-5">
-            <div className="flex items-center gap-2 font-semibold text-amber-950">
-              <AlertTriangle className="h-4 w-4 text-amber-700" />
-              แจ้งเตือนสต็อกและวันหมดอายุ
+          <div className="rounded-2xl border border-[#FED74F] bg-[#FFF8DB]/80 p-5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 font-bold text-[#0C1A36]">
+                <AlertTriangle className="h-4 w-4 text-amber-600" />
+                รายการที่ควรตรวจสอบ
+              </div>
+              <Link
+                href="/inventory"
+                className="text-xs font-bold text-[#0055FF] hover:underline"
+              >
+                จัดการสต็อก →
+              </Link>
             </div>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               {lowStockAlerts.length > 0 && (
-                <div className="rounded-lg bg-white p-3.5 text-xs">
-                  <p className="font-semibold text-stone-800">
+                <div className="rounded-xl bg-white p-3.5 text-xs border border-[#EAE2C8]">
+                  <p className="font-bold text-[#0C1A36]">
                     สต็อกต่ำกว่าขั้นต่ำ (ควรสั่งซื้อเพิ่ม)
                   </p>
-                  <ul className="mt-2 space-y-1 text-stone-600">
+                  <ul className="mt-2 space-y-1.5 text-stone-600">
                     {lowStockAlerts.map((a, i) => (
-                      <li key={i} className="flex justify-between">
-                        <span>{a.name}</span>
-                        <span className="font-semibold text-amber-700">
+                      <li key={i} className="flex justify-between gap-2">
+                        <span className="truncate">{a.name}</span>
+                        <span className="shrink-0 font-bold text-amber-700 tabular-nums">
                           เหลือ {a.remaining} / ขั้นต่ำ {a.min}
                         </span>
                       </li>
@@ -352,15 +421,15 @@ export default async function HomePage() {
               )}
 
               {expiringAlerts.length > 0 && (
-                <div className="rounded-lg bg-white p-3.5 text-xs">
-                  <p className="font-semibold text-stone-800">
+                <div className="rounded-xl bg-white p-3.5 text-xs border border-[#EAE2C8]">
+                  <p className="font-bold text-[#0C1A36]">
                     ล็อตใกล้หมดอายุ (≤ 3 วัน)
                   </p>
-                  <ul className="mt-2 space-y-1 text-stone-600">
+                  <ul className="mt-2 space-y-1.5 text-stone-600">
                     {expiringAlerts.map((e, i) => (
-                      <li key={i} className="flex justify-between">
-                        <span className="font-mono">{e.lotCode}</span>
-                        <span className="font-semibold text-red-600">
+                      <li key={i} className="flex justify-between gap-2">
+                        <span className="font-mono truncate">{e.lotCode}</span>
+                        <span className="shrink-0 font-bold text-red-600">
                           หมดอายุ {formatThaiDate(e.expiryDate)}
                         </span>
                       </li>
@@ -372,13 +441,13 @@ export default async function HomePage() {
           </div>
         )}
 
-        {/* Quick Actions */}
+        {/* Quick Navigation Cards */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {[
             {
               href: "/sales",
-              title: "บันทึกขายสินค้า",
-              desc: "ลงบิลหน้าร้าน/Delivery + ตัดสต็อก FIFO",
+              title: "ขายสินค้า & กระแสเงินสด",
+              desc: "บันทึกขาย ดูยอดเงินสด/โอน และปิดยอดวัน",
               icon: Receipt,
             },
             {
@@ -390,13 +459,13 @@ export default async function HomePage() {
             {
               href: "/pricing",
               title: "คำนวณต้นทุน & ราคาขาย",
-              desc: "ดูราคาแนะนำหน้าร้าน/GP และกำไร/ขวด",
+              desc: "ดูราคาแนะนำหน้าร้าน/GP และกำไรต่อขวด",
               icon: Calculator,
             },
             {
               href: "/reports",
               title: "งบกำไรขาดทุน (P&L)",
-              desc: "ดูจุดคุ้มทุน Export CSV และ Backup",
+              desc: "ดูจุดคุ้มทุน รายได้-รายจ่าย และ Export CSV",
               icon: FileSpreadsheet,
             },
           ].map((card) => {
@@ -405,34 +474,21 @@ export default async function HomePage() {
               <Link
                 key={card.href}
                 href={card.href}
-                className="group rounded-xl border border-stone-200 bg-white p-5 transition hover:border-emerald-400 hover:shadow-xs"
+                className="group rounded-2xl border border-[#EAE2C8] bg-white p-5 shadow-2xs transition hover:border-[#0055FF]/50 hover:shadow-sm"
               >
                 <div className="flex items-center justify-between">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
-                    <Icon className="h-4 w-4" />
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#EEF4FF] text-[#0055FF] transition group-hover:bg-[#0055FF] group-hover:text-white">
+                    <Icon className="h-5 w-5" />
                   </div>
-                  <ArrowRight className="h-4 w-4 text-stone-400 transition group-hover:translate-x-0.5 group-hover:text-emerald-600" />
+                  <ArrowRight className="h-4 w-4 text-stone-400 transition group-hover:translate-x-0.5 group-hover:text-[#0055FF]" />
                 </div>
-                <h2 className="mt-3 text-sm font-semibold text-stone-900">
+                <h2 className="mt-3.5 text-sm font-bold text-[#0C1A36]">
                   {card.title}
                 </h2>
-                <p className="mt-1 text-xs text-stone-500">{card.desc}</p>
+                <p className="mt-1 text-xs text-stone-500 leading-relaxed">{card.desc}</p>
               </Link>
             );
           })}
-        </div>
-
-        <div className="flex items-center justify-between rounded-xl border border-stone-200 bg-white px-5 py-3 text-xs text-stone-600">
-          <span className="flex items-center gap-2">
-            <Boxes className="h-4 w-4 text-emerald-600" />
-            ระบบพร้อมใช้งานครบทั้ง 7 Sprints (Master Data • FIFO Inventory • Base Tea Recipes • Auto-Yield • Pricing • Atomic Sales • P&amp;L)
-          </span>
-          <Link
-            href="/inventory"
-            className="font-semibold text-emerald-700 hover:underline"
-          >
-            ดูสต็อกทั้งหมด →
-          </Link>
         </div>
       </div>
     </AppShell>
